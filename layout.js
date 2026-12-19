@@ -1,6 +1,7 @@
 import {area,bounds,clip,epsilon,rect,inch,num} from './room.js'
 
-export const formats=['48x96','48x108','48x120','48x144','48x168','48x192','54x144','54x168']
+const lengths=[96,108,120,144,168,192]
+export const formats=[48,54].flatMap(width=>lengths.map(length=>`${width}x${length}`))
 export const dims = key => key.split('x').map(Number)
 export const format = key => dims(key).map(value=>value%12===0?`${value/12}′`:inch(value)).join(' × ')
 export const available = config => [...formats,...config.custom].filter(key=>!config.disabled.includes(key))

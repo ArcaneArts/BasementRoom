@@ -10,6 +10,6 @@ export function serve(port=4173) {
       const bytes=await readFile(`dist/${file}`)
       response.writeHead(200,{'Content-Type':types[extname(file)],'Cache-Control':'no-cache'}).end(bytes)
     }catch{response.writeHead(404).end()}
-  }).listen(port,'127.0.0.1',()=>console.log(`http://127.0.0.1:${port}/`))
+  }).listen(port,'127.0.0.1',function(){console.log(`http://127.0.0.1:${this.address().port}/`)})
 }
 if(process.argv[1]?.endsWith('/serve.js'))serve()

@@ -1,6 +1,6 @@
-import React,{useState,useRef,useLayoutEffect,useEffect} from 'react'
+import React,{useState,useRef,useLayoutEffect} from 'react'
 import {Box,Columns3,Focus,Hand,Layers,Minus,Move3d,Plus,RotateCcw,Ruler,ChevronDown,Scan} from 'lucide-react'
-import {along,bounds,dist,inch,next,rect,area,clip} from './room.js'
+import {along,bounds,dist,inch,next,rect,area} from './room.js'
 import {Measure,pathOf,center,line} from './Drawing.jsx'
 
 const rad=Math.PI/180
@@ -20,8 +20,8 @@ export function useBounds() {
   },[])
   return [ref,size]
 }
-export function useCamera(orbit=true) {
-  const [camera,set]=useState(home),[pan,setPan]=useState(false)
+export function useCamera(orbit=true,reset=home) {
+  const [camera,set]=useState(reset),[pan,setPan]=useState(false)
   const pointers=useRef(new Map()), moved=useRef(false)
   const zoom=factor=>set(previous=>({...previous,zoom:clamp(previous.zoom*factor,.5,5)}))
   const handlers={
@@ -52,12 +52,12 @@ export function useCamera(orbit=true) {
   const toolbar=<div className="tools island">
     {orbit&&<><button title="Orbit" aria-pressed={!pan} onClick={()=>setPan(false)}><Move3d/></button><button title="Pan" aria-pressed={pan} onClick={()=>setPan(true)}><Hand/></button><i/></>}
     <button title="Zoom out" onClick={()=>zoom(.82)}><Minus/></button><button className="zoom" title="Fit view" onClick={()=>set(previous=>({...previous,zoom:1,panX:0,panY:0}))}>{Math.round(camera.zoom*100)}%</button><button title="Zoom in" onClick={()=>zoom(1.22)}><Plus/></button><i/>
-    <button title="Reset view" onClick={()=>{set(home);setPan(false)}}>{orbit?<RotateCcw/>:<Scan/>}</button>
+    <button title="Reset view" onClick={()=>{set(reset);setPan(false)}}>{orbit?<RotateCcw/>:<Scan/>}</button>
   </div>
   return {camera,set,handlers,toolbar}
 }
 
-function projection(size,camera,data,config,isolated,roof) {
+function projection(size,camera,data,config,isolated) {
   const {width,height}=size, {model}=data
   const {yaw,tilt,panX,panY,zoom}=camera
   const sine=Math.sin(yaw*rad),cosine=Math.cos(yaw*rad),pitch=tilt*rad
@@ -65,7 +65,8 @@ function projection(size,camera,data,config,isolated,roof) {
   const extent=isolated?isolated.shape.flat(2).map(isolated.map):model.points.flatMap(point=>[lift(point,0),lift(point,config.height)])
   const box=bounds(extent.map(raw)),small=width<600
   const padding=small?80:128
-  const scale=Math.max(.1,Math.min((width-padding)/Math.max(box.width,1),(height-(small?78:119))/Math.max(box.height,1)))*zoom
+  const verticalPad=height<245?86:small?78:119
+  const scale=Math.max(.1,Math.min((width-padding)/Math.max(box.width,1),(height-verticalPad)/Math.max(box.height,1)))*zoom
   const project=point=>{
     const [horiz,vert]=raw(point)
     return [width/2+panX+(horiz-box.left-box.width/2)*scale,height/2+panY+(vert-box.top-box.height/2)*scale]
@@ -164,26 +165,26 @@ function Wall({face,view,data,config,selection,pick,framed,isolated,labels,full}
 
 export default function Scene({data,config,selection,pick,mode,setMode,showDims,setDims}) {
   const [ref,size]=useBounds()
-  const {camera,set,handlers,toolbar}=useCamera()
   const [labels,setLabels]=useState(true),[duct,setDuct]=useState(false)
   const {run,model}=data,roof=mode==='Ceiling',framed=mode==='Framing',full=mode==='Enclosed'
   const focus=data.faces.find(face=>face.id===selection.face)??{...data.ceiling,pieces:[]}
   const isolated=mode==='Isolate'&&focus
   const ceiling=data.faces.find(face=>face.id==='C')
-  const view=projection(size,camera,data,config,isolated,roof)
+  const facing=focus.up?-Math.atan2(focus.end[1]-focus.start[1],focus.end[0]-focus.start[0])/rad:0
+  const reset=isolated&&focus.up?{...home,yaw:facing,tilt:12}:roof||isolated?{...home,yaw:0,tilt:69}:
+    focus.up&&!full&&Math.cos((home.yaw-facing)*rad)<=0?{...home,yaw:24+facing}:home
+  const {camera,set,handlers,toolbar}=useCamera(true,reset)
+  const view=projection(size,camera,data,config,isolated)
   const {project,visible,depth,small}=view
   const walls=data.faces.slice(0,5).sort((first,second)=>depth(first.start)+depth(first.end)-depth(second.start)-depth(second.end))
   const far=walls.filter(visible),near=walls.filter(wall=>!visible(wall))
   const renderWall=face=><Wall key={face.id} {...{face,data,config,view,selection,pick,isolated,labels,framed,full}}/>
   const high=far.flatMap(wall=>[wall.start,wall.end]).sort((first,second)=>project(first)[0]-project(second)[0])[0]
   const measureWalls=isolated?(focus.up?[focus]:[]):walls
-  const [previous,remember]=useState(mode)
+  const previous=useRef(mode)
   useLayoutEffect(()=>{
-    if(mode==='Isolate'&&focus.up) set({...home,yaw:-Math.atan2(focus.end[1]-focus.start[1],focus.end[0]-focus.start[0])/rad,tilt:12})
-    else if(mode==='Ceiling'||mode==='Isolate') set({...home,yaw:0,tilt:69})
-    else if(mode!==previous) set(home)
-    else if(focus.up&&!visible(focus)&&mode==='Cutaway')set({...home,yaw:24-Math.atan2(focus.end[1]-focus.start[1],focus.end[0]-focus.start[0])/rad})
-    remember(mode)
+    if(isolated||mode!==previous.current||(focus.up&&!visible(focus)&&!full)) set(reset)
+    previous.current=mode
   },[mode,focus.id])
   const chooseMode=value=>{
     if(value==='Ceiling')pick('C')

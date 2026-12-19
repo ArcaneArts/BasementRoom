@@ -1,4 +1,4 @@
-import React from 'react'
+import React,{useId} from 'react'
 import {along,bounds,dist,inch,next,square,num} from './room.js'
 
 export const pathOf = (polygons,map=point=>point) => polygons.flatMap(polygon=>polygon.map(ring=>'M'+ring.map(map).join('L')+'Z')).join('')
@@ -21,7 +21,7 @@ export function Measure({start,end,offset,label,active=false,size=13}) {
 
 export function Plan({model,focus,check,pick,compact=false}) {
   const {box,walls,checks,points,opening,jamb,mid}=model
-  const side=compact?360:520, pad=compact?60:70
+  const side=compact?340:520, pad=compact?54:70
   const scale=(side-2*pad)/Math.max(box.width,box.height)
   const width=box.width*scale+pad*2, height=box.height*scale+pad*2
   const project=([horiz,vert])=>[(horiz-box.left)*scale+pad,(vert-box.top)*scale+pad]
@@ -36,7 +36,7 @@ export function Plan({model,focus,check,pick,compact=false}) {
       const marked=focus===wall.id && !selected
       return <g key={wall.id} className={pick?'clickable':''} onClick={()=>pick?.(wall.id)}>
         <path d={index===2?line(from,project(hinge))+line(project(tip),to):line(from,to)} fill="none" stroke={marked?'var(--blue)':'currentColor'} strokeWidth="6" strokeLinecap="square"/>
-        <Measure start={from} end={to} offset={-23} label={inch(wall.width)} active={marked} size={compact?14:16}/>
+        <Measure start={from} end={to} offset={-23} label={inch(wall.width)} active={marked} size={compact?17:16}/>
         <path stroke="transparent" strokeWidth="33" d={line(from,to)}/>
         <text x={from[0]} y={from[1]} className="vertex">{['A','B','C','D','E'][index]}</text>
       </g>
@@ -49,23 +49,26 @@ export function Plan({model,focus,check,pick,compact=false}) {
 }
 
 export function Outline({face,selected,pick,small=false,stock=false,ghost=null}) {
+  const waste=useId()
   const {box,pieces}=face
   const pad=small?12:64, side=small?300:500
   const scale=(side-pad*2)/Math.max(box.width,box.height)
   const width=box.width*scale+pad*2,height=box.height*scale+pad*2
   const project=([horiz,vert])=>[(horiz-box.left)*scale+pad,(face.up?box.height-vert+box.top:vert-box.top)*scale+pad]
   return <svg className="draft" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={face.name+' cutting diagram'}>
-    <defs><pattern id="waste" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="var(--sub)" opacity=".35"/></pattern></defs>
-    {stock && <rect x={pad} y={pad} width={width-pad*2} height={height-pad*2} fill="url(#waste)" stroke="currentColor"/>}
+    {stock && <><defs><pattern id={waste} width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="var(--sub)" opacity=".35"/></pattern></defs>
+      <rect x={pad} y={pad} width={width-pad*2} height={height-pad*2} fill={`url(#${waste})`} stroke="currentColor"/></>}
     {!pieces.length&&face.shape&&<path d={pathOf(face.shape,project)} fill="var(--selection)" stroke="var(--blue)" fillRule="evenodd"/>}
     {pieces.map((piece,index)=>{
       const poly=stock?piece.cut:piece.poly
       const points=poly[0].map(project), span=bounds(points), [horiz,vert]=center(points)
       const active=selected===piece.id, rotate=span.width<43 && span.height>44
-      const hasRoom=span.width>120 && span.height>54 && !small
+      const size=stock?piece.cutBox:piece
+      const dimensions=`${inch(size.width)} × ${inch(size.height)}`
+      const hasRoom=span.width>dimensions.length*8+10 && span.height>54 && !small
       return <g key={piece.id} className={'panel '+(active?'chosen':index%2?'odd':'')+(pick?' clickable':'')} onClick={()=>pick?.(piece)}>
         <path d={pathOf([poly],project)} fillRule="evenodd"/>
-        {Math.min(span.width,span.height)>(small?23:16) && Math.max(span.width,span.height)>40 && <text transform={`translate(${horiz} ${vert-(hasRoom?9:0)}) rotate(${rotate?-90:0})`} fontSize={small?16:17}>{piece.id}{hasRoom&&<tspan fontSize="13" x="0" dy="19">{inch(piece.width)} × {inch(piece.height)}</tspan>}</text>}
+        {Math.min(span.width,span.height)>(small?23:16) && Math.max(span.width,span.height)>40 && <text transform={`translate(${horiz} ${vert-(hasRoom?9:0)}) rotate(${rotate?-90:0})`} fontSize={small?16:17}>{piece.id}{hasRoom&&<tspan fontSize="13" x="0" dy="19">{dimensions}</tspan>}</text>}
       </g>
     })}
     {face.supports?.map(position=><path key={position} d={line(project([position,0]),project([position,box.height]))} stroke="var(--blue)" strokeDasharray="4 4" pointerEvents="none"/>)}

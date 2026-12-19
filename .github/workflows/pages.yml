@@ -25,6 +25,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: node checks/browser.js --chromium
+      - run: cp artifacts/BasementRoom.pdf dist/BasementRoom.pdf
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

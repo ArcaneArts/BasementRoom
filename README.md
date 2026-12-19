@@ -1,0 +1,48 @@
+# Boardplan · Basement
+
+[Open the planner](https://arcanearts.github.io/BasementRoom/) · [Save the original field packet (PDF)](https://arcanearts.github.io/BasementRoom/BasementRoom.pdf)
+
+## On your phone
+
+1. Open the planner over HTTPS. On iPhone, use Safari's **Share → Add to Home Screen**. Open the installed app once while online. In **Export**, look for “App cached for offline use.”
+2. To bring over edits, use **Export → Share plan link** or **Save plan file** on the first device. Open the link and confirm **Import**, or use **Export → Open plan file** in the installed app. Browsers and installed apps may have separate storage. Changes do not sync automatically.
+3. Turn on airplane mode, close the app and reopen it. Check a measurement and the buy list before leaving. Keep **Export → Print drawings & buy list** as a PDF backup of your current plan. The PDF linked above always uses the original measurements.
+
+The room defaults are public. The app stores edits in the browser, without an account or database. Plan links include the entire configuration after `#plan=`. Share them only with people who should see those details. Clearing site data removes saved changes and cached files.
+
+## Find a cut or check a measurement
+
+- **Model:** Drag to orbit, pinch or use +/− to zoom. Tap the door or choose a wall by name. Choose *Isolate* for a straight view, *Framing* for the stud sketch or *Ceiling* to reveal the top. Open the phone inspector with the chevron to see each piece.
+- **Drawings:** Choose *Plan*, *Elevation* or *Stock*. A piece such as D01 keeps its ID across views. Select a source sheet to see all its cuts. Hatching is unused material. Cut coordinates on stock run right and down from its top left. Wall elevations face the wall from inside, starting at floor left; the door elevation starts at the right-wall junction. Ceiling and underside plans look down from above, with the back wall at the top.
+- **Measurements:** Enter decimal or fractional inches (e.g. `82 1/2`), then press Done or leave the field. Invalid values do not change the model. Check **Areas by plane**, **What to remeasure** and the tape-check endpoints. Add access rectangles and measured stud centers before relying on seams. Reset the room from **Export**.
+- **Shopping:** Select a sheet size to recalculate every cut. Change the long-edge direction, transport limits, custom stock and spares. Choose one ceiling finish. Under **Framing**, turn off each wall already framed. Expand a lumber group to see which cuts share a stick.
+
+## What the numbers mean
+
+The original working plan assumes three right angles. The 131 × 158 inch rectangle loses a 40 × 30 right triangle at the entry. Its perimeter is 558 inches and its floor is 20,098 in² (139.57 ft²). Straight walls imply a 50 inch diagonal, versus about 51 measured and 50½ from the frame and returns. The working returns are 6 and 9 inches. At 95 inches high, 53,010 in² of gross wall minus one 35 × 82½ inch opening leaves 50,122.5 in² (348.07 ft²). The 179 inch check has an unknown door endpoint; midpoint is only a hypothesis.
+
+- **Drywall:** The planner clips panels to each face and packs their bounding rectangles into physical sheets. It tries different courses and packing orders, with 90° rotation and no saw allowance for board. Narrow rectangular offcuts can serve another wall. Notches are not reused. This is a feasible layout, not an optimum or an installation pattern. Vertical joints follow entered stud lines where possible. Verify all seam backing, joints near openings, framing direction, finish thickness, gaps and material specifications.
+- **Purchases:** Wall, ceiling and box stock are independent groups. Each adds `ceil(layout × spare % / 100)` unopened units. Tile counts round up again to whole packs. The area minimum is not a purchase quantity. Offcuts exclude unopened extras. Sheet choices are planning comparisons, not a claim of availability. See [American Gypsum](https://www.americangypsum.com/products/lightroc-lightweight-gypsum-board) and [USG](https://www.usg.com/content/dam/USG/pdpmovedocuments/sheetrock-ultralight-panels-submittal-en-wb2501.pdf).
+- **Ceiling:** The full-height reference conflicts with the duct. The illustrative outline is not counted as a box. Enter the outer footprint, direction and finish build-up for a measured box. The high plane then excludes the footprint; only exposed sides and the underside are added. A flat drop uses the selected height, with optional wall continuation. Tiles use balanced nominal modules, one tile per occupied piece, no offcut reuse. Verify actual tile edges, grid and suspension clearance. No grid, hangers or ceiling/soffit framing included.
+- **Lumber:** The default assumes existing front and door framing, new 2×4 walls elsewhere, 16 inches on center, double top plates, treated bottom plates, 8 foot sticks, ⅛ inch between cuts and 10% spares per stock group. Studs and headers cannot be spliced. The frame is a proxy for a rough opening only. Confirm corners, laps, backing, splices, header sizing, actual stud locations, electrical access and vent locations. Fasteners and finishing supplies are excluded. These are estimates, not structural or code approval.
+
+## Build and test
+
+Use Node.js 24 and npm. The build inlines the app, styles and fonts into `dist/index.html`; serve the full `dist` directory over HTTPS or loopback for installation and offline caching. The SVG model needs no WebGL.
+
+```sh
+npm ci
+npm test
+npm run build
+npm start
+```
+
+Open `http://127.0.0.1:4173/`. For browser tests:
+
+```sh
+npx playwright install chromium webkit
+npm run qa
+QA_URL=https://arcanearts.github.io/BasementRoom/ node checks/browser.js
+```
+
+Geometry tests compare coverage, clipping, placement and stock overlap to within 0.00001 in². Display fractions round to 1/16 inch; detailed coordinates show up to three decimals. Browser tests use fresh contexts and phone-sized viewports, not physical devices. Screenshots and the printable packet go to `artifacts/` or `artifacts/live/`. The Pages workflow builds from `main`, runs the geometry and Chromium tests, and publishes only the app and original PDF.

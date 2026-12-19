@@ -1,16 +1,16 @@
 import React,{useState,useEffect,useRef,useLayoutEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Box,PanelsTopLeft,Ruler,ShoppingCart,Share,ArrowRight,ChevronDown,ChevronUp,ChevronRight,Sun,Moon,Monitor,Maximize2,X,Download,Printer,Copy,RotateCcw,Check,FileUp,ArrowLeft,Layers,ScanLine,SquareStack,Settings2,Link,PanelTop} from 'lucide-react'
-import {initial,inch,square,feet,num,rect,codes,bounds,area} from './room.js'
+import {Box,PanelsTopLeft,Ruler,ShoppingCart,Share,ArrowRight,ChevronDown,ChevronUp,ChevronRight,Sun,Moon,Monitor,Maximize2,X,Download,Printer,Copy,RotateCcw,FileUp,SquareStack,Link} from 'lucide-react'
+import {initial,inch,square,feet} from './room.js'
 import {plan} from './surfaces.js'
-import {group} from './layout.js'
 import {format,precision} from './layout.js'
-import {wallName,woodLabel} from './wood.js'
+import {wallName} from './wood.js'
 import Scene,{useCamera} from './Scene.jsx'
 import {Outline,Plan,vertices} from './Drawing.jsx'
-import {Measurements,Segments,Areas,Warn} from './Controls.jsx'
-import Shopping,{groupTitle,takeoff} from './Shopping.jsx'
+import {Measurements,Areas,Warn} from './Controls.jsx'
+import Shopping,{takeoff} from './Shopping.jsx'
 import {Report} from './Report.jsx'
+import logo from './mark.svg'
 
 const storage='boardplan.room.v1'
 const tabs=[['Model',Box],['Drawings',PanelsTopLeft],['Measurements',Ruler],['Shopping',ShoppingCart]]
@@ -40,10 +40,18 @@ function Flat({children,reset}) {
   useEffect(()=>{set(value=>({...value,zoom:1,panX:0,panY:0}))},[reset])
   return <><div className="viewPort flat" {...handlers}><div style={{transform:`translate(${camera.panX}px,${camera.panY}px) scale(${camera.zoom})`}}>{children}</div></div><div className="stageFoot">{toolbar}</div></>
 }
-function Shapes({data,selection,config,select,face,piece,sheet,go,stock,toggleStock,viewSheet}) {
+class ModelBoundary extends React.Component {
+  state={failed:false}
+  static getDerivedStateFromError(){return {failed:true}}
+  render(){
+    if(!this.state.failed)return this.props.children
+    return <div className="unavailable"><p>The 3D view could not open. Measurements and cuts are still available.</p><button className="primary" onClick={()=>this.props.go('Drawings')}>Open drawings</button></div>
+  }
+}
+function Shapes({data,selection,select,face,piece,sheet,stock,toggleStock,viewSheet}) {
   const floor=face.id==='P'
   return <div className="stage">
-    <div className="stageHead"><div className="island"><button aria-pressed={floor} onClick={()=>select('P')}>Plan</button><button aria-pressed={!floor&&!stock} onClick={()=>{if(floor)select('B');toggleStock(false)}}>Elevation</button><button aria-pressed={stock} onClick={()=>{if(!sheet) select('B');toggleStock(true)}}>Stock</button></div>
+    <div className="stageHead"><div className="island"><button aria-pressed={floor} onClick={()=>select('P')}>Plan</button><button aria-pressed={!floor&&!stock} onClick={()=>{if(floor)select('B');toggleStock(false)}}>Elevation</button><button aria-pressed={stock} disabled={!sheet&&!floor} onClick={()=>{const first=piece??face.pieces?.[0]??data.faces[0].pieces[0];select(first.face,first.id,true)}}>Stock</button></div>
     {stock&&sheet?<label className="island dropdown">{sheet.id}<ChevronDown/><select aria-label="Source sheet" value={sheet.id} onChange={event=>viewSheet(event.target.value)}>{data.sheets.map(item=><option key={item.id} value={item.id}>{item.name} · {item.pieces.map(piece=>piece.id).join(' / ')}</option>)}</select></label>:<label className="island dropdown">{face.name}<ChevronDown/><select aria-label="Drawing surface" value={face.id} onChange={event=>select(event.target.value)}><option value="P">Floor plan</option>{[...data.walls,data.ceiling,...data.soffit].map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
     </div>
     <Flat reset={stock?sheet?.id:face.id}>{stock&&sheet?<Outline face={sheet} stock selected={piece?.id} pick={part=>select(part.face,part.id,true)}/>:floor?<Plan model={data.model} pick={select}/>:<Outline face={face} selected={selection.part} pick={part=>select(face.id,part.id)} ghost={face.id==='C'?data.run.footprint:null}/>}</Flat>
@@ -77,12 +85,12 @@ function Inspector(props) {
         <div className="row">Exact bounds <b>{precision(piece)}</b></div>
         <details><summary>Cut coordinates</summary><small>Inches, x and y on the installed face. {face.up?'Y goes up.':'Y goes toward front.'}</small><p className="mono">{vertices(piece.poly)}</p><small>On stock, from top left, y goes down.</small><p className="mono">{vertices(piece.cut)}</p></details></>}
       <div className="row diagramTitle"><h3>{stock?'Installed layout':piece?sheet.name:'Panel layout'}</h3>
-        <button className="link" onClick={()=>go('Drawings',face.id,piece?.id,!stock&&(!!piece||tab==='Drawings'))}>{stock?'Elevation':piece||tab==='Drawings'?'Stock view':'Open drawing'} <Maximize2/></button></div>
+        {(sheet||tab==='Model')&&<button className="link" onClick={()=>go('Drawings',face.id,piece?.id,!stock&&(!!piece||tab==='Drawings'))}>{stock?'Elevation':piece||tab==='Drawings'?'Stock view':'Open drawing'} <Maximize2/></button>}</div>
       <div className="mini"><Outline face={piece&&!stock?sheet:face} stock={!!piece&&!stock} small selected={piece?.id} pick={part=>select(part.face,part.id,stock)}/></div>
       {piece&&<><div className="row"><span>{format(sheet.key)} · {sheet.id}</span><b>{piece.rotate?'Rotate 90°':'As drawn'}</b></div><small>Stock offset: {inch(piece.cutBox.left)} right, {inch(piece.cutBox.top)} down. Hatching is unused material.</small></>}
       {face.id==='D'&&<p>Looking from inside: {inch(data.model.jamb)} right-wall return, {inch(config.door)} × {inch(config.head)} frame, {inch(data.model.diagonal-config.door-data.model.jamb)} front return. Frame top to main ceiling: {inch(config.height-config.head)}.</p>}
       {face.access?.map((item,index)=><p key={index}>{item.label} · {inch(item.width)} × {inch(item.height)} excluded</p>)}
-      {list?.length>0&&<><div className="row listTitle"><h3>{stock?`Cuts on ${sheet.id}`:'Pieces'}</h3><small>{list.length} {list.length===1?'piece':'pieces'} · {face.orientation??'Reference'}</small></div>
+      {list?.length>0&&<><div className="row listTitle"><h3>{stock?`Cuts on ${sheet.id}`:'Pieces'}</h3><small>{list.length} {list.length===1?'piece':'pieces'} · {stock?`${square(sheet.box.width*sheet.box.height-sheet.used)} scrap`:face.orientation}</small></div>
         {list.map(part=><button key={part.id} aria-label={`Inspect ${part.id}`} className={'pieceRow'+(piece?.id===part.id?' selected':'')} onClick={()=>select(part.face,part.id,stock)}><span className="chip">{part.id}</span><b>{inch(part.width)} × {inch(part.height)}</b><small>{stock?wallName(part.face):part.sheet}</small><ChevronRight/></button>)}</>}
       {sheet&&<button className="link stockLink" onClick={()=>go('Drawings',face.id,piece?.id??sheet.pieces.find(item=>item.face===face.id)?.id,true)}><SquareStack/>View source {sheet.id}<ArrowRight/></button>}
       {!face.plan&&<p className="note">{face.unsupported?'Some seams miss the entered supports. Add backing or change stock.':face.supports?.length?'Check seam supports and opening edges on site.':'Stud positions unverified. Confirm supports before cutting.'}</p>}
@@ -99,7 +107,31 @@ function App() {
   const [selection,setSelection]=useState({face:'B',part:null}),[stock,toggleStock]=useState(false)
   const [expanded,setExpanded]=useState(false),[mode,setMode]=useState('Cutaway'),[showDims,setDims]=useState(true)
   const [dialog,show]=useState(null),[notice,notify]=useState(saved.error??''),[incoming,setIncoming]=useState(null)
+  const [offlineReady,setOfflineReady]=useState(false)
   const modal=useRef(null)
+  useEffect(()=>{
+    async function register() {
+      try {
+        await navigator.serviceWorker.register('./sw.js')
+        await navigator.serviceWorker.ready
+        setOfflineReady(!!(await caches.match(new URL('./',location.href))))
+      } catch {setOfflineReady(false)}
+    }
+    if(location.protocol!=='file:') register()
+  },[])
+  useEffect(()=>{
+    const viewport=window.visualViewport
+    function adjustForKeyboard() {
+      const hidden=window.innerHeight-viewport.height
+      const field=document.activeElement
+      const editing=field?.matches('input,textarea')&&hidden>110&&viewport.scale===1
+      document.documentElement.toggleAttribute('data-keyboard',editing)
+      document.documentElement.style.setProperty('--keyboard',`${Math.max(0,hidden)}px`)
+      if(editing) field.scrollIntoView({block:'nearest'})
+    }
+    viewport?.addEventListener('resize',adjustForKeyboard)
+    return ()=>viewport?.removeEventListener('resize',adjustForKeyboard)
+  },[])
   useEffect(()=>{document.documentElement.dataset.theme=config.theme},[config.theme])
   useEffect(()=>{if(notice){const timer=setTimeout(()=>notify(''),5000);return()=>clearTimeout(timer)}},[notice])
   useEffect(()=>{if(dialog)modal.current?.showModal();else modal.current?.close()},[dialog])
@@ -120,6 +152,7 @@ function App() {
   function edit(updates,replace=false) {
     try {
       const next=current(replace?updates:{...config,...updates})
+      notify('')
       try {localStorage.setItem(storage,JSON.stringify(next.config))}catch{notify('Browser storage unavailable. Export this plan before leaving.')}
       setSaved(next)
       if(!Object.keys(updates).every(key=>['theme','spare','woodExtra','pack','checks'].includes(key))) {
@@ -137,8 +170,9 @@ function App() {
   }
   function go(destination,id,part=null,isStock=false,view) {
     if(destination==='Shopping'&&id)setStore(id)
-    else if(id) select(id,part,isStock)
+    else if(id) select(id,part??(isStock?data.faces.find(item=>item.id===id)?.pieces[0]?.id:null),isStock)
     if(destination==='Model') {
+      toggleStock(false)
       if((id??selection.face)==='P') select('B')
       setMode(view??((id??selection.face)==='C'?'Ceiling':part?'Isolate':'Cutaway'))
     }
@@ -164,12 +198,13 @@ function App() {
       <div className="actions"><button title={`Theme: ${config.theme}`} onClick={()=>edit({theme:{System:'Light',Light:'Dark',Dark:'System'}[config.theme]})}><Theme/></button><button className="primary" onClick={()=>show('Export & share')}><Share/>Export</button></div>
     </header>
     {['Model','Drawings'].includes(tab)?<div className={'studio'+(expanded?' raised':'')}>
-      <section className="canvas dots">{tab==='Model'?<Scene {...shared} pick={(id,part)=>{select(id,part);if(part)setExpanded(true)}}/>:<Shapes {...shared}/>}</section>
+      <section className="canvas dots">{tab==='Model'?<ModelBoundary go={go}><Scene {...shared} pick={(id,part)=>{select(id,part);if(part)setExpanded(true)}}/></ModelBoundary>:<Shapes {...shared}/>}</section>
       {expanded&&<button className="scrim" aria-label="Dismiss inspector" onClick={()=>setExpanded(false)}/>}
       <Inspector {...shared}/>
     </div>:tab==='Measurements'?<Measurements {...shared}/>:<Shopping {...shared} tab={store} setTab={setStore}/>}
     <dialog ref={modal} onCancel={()=>show(null)} onClick={event=>{if(event.target===modal.current)show(null)}}><div className="modalBody"><div className="row"><h2>{dialog}</h2><button title="Close" onClick={()=>show(null)}><X/></button></div>
       {dialog==='Export & share'?<><p>Edits stay on this device. Transfer a copy to your phone, or save the drawings before your trip.</p>
+        <small>{offlineReady?'App cached for offline use. Try reopening in airplane mode before leaving.':'Offline cache not confirmed. Save a PDF before leaving.'}</small>
         <button onClick={()=>{show(null);setTimeout(()=>window.print(),130)}}><Printer/>Print drawings & buy list / Save PDF</button>
         <button onClick={()=>copy(takeoff(data,config))}><Copy/>Copy shopping list</button>
         <button onClick={async()=>{if(navigator.share){try{await navigator.share({title:'Basement room',url:planLink});return}catch(error){if(error.name==='AbortError')return}}copy(planLink)}}><Link/>Share plan link</button>
@@ -181,6 +216,4 @@ function App() {
     {notice&&<div className="toast" role="status" onClick={()=>notify('')}>{notice}</div>}
   </div><Report data={data} config={config}/></>
 }
-import logo from './mark.svg'
 createRoot(document.getElementById('root')).render(<App/>)
-if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('./sw.js').catch(()=>{})

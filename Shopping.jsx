@@ -1,6 +1,6 @@
-import React,{useMemo,useState} from 'react'
-import {ArrowRight,ChevronRight,Check,PackageOpen,Clipboard,Plus,CircleCheck,ExternalLink} from 'lucide-react'
-import {codes,feet,inch,num,square,readInches} from './room.js'
+import React,{useMemo,useRef,useState} from 'react'
+import {ArrowRight,ArrowUp,ChevronRight,Clipboard,Plus} from 'lucide-react'
+import {codes,feet,inch,square,readInches} from './room.js'
 import {available,formats,format,dims,group,describe} from './layout.js'
 import {estimate} from './surfaces.js'
 import {wallName,woodLabel} from './wood.js'
@@ -15,7 +15,8 @@ function Buy({data,config,go,copy,tab,setTab}) {
     {data.groups.map(batch=><button className="buyRow" key={batch.prefix} onClick={()=>go('Drawings',batch.faces[0].id,null,true)}><strong>{batch.buy}</strong><span>{groupTitle(batch)}<small>{format(batch.key)} · {batch.count} used + {batch.extra} spare{batch.packSize>1?` · ${batch.buy/batch.packSize} packs`:''}</small></span><ChevronRight/></button>)}
     {data.wood.stock.map(batch=><button className="buyRow" key={woodLabel(batch)} onClick={()=>setTab('Framing')}><strong>{batch.buy}</strong><span>{batch.type} · {feet(batch.length)}<small>{batch.boards.length} sticks + {batch.extra} spare</small></span><ChevronRight/></button>)}
     <p>{data.buy} drywall sheets total · {data.wood.buy} sticks of lumber. {config.mode!=='walls'?'Wall, ceiling and soffit stock kept separate.':''}</p>
-    <Warn><div><b>Check before buying</b><br/>{data.run.alerts.join(' ')} Verify framing and access openings. <button className="link" onClick={()=>go('Measurements','D')}>Review measurements</button></div></Warn>
+    <Warn><div><b>{data.run.measured?'Check before buying':'Duct footprint still needed'}</b><br/>{data.run.alerts.at(-1)} {data.wood.warnings.join(' ')} <button className="link" onClick={()=>go('Measurements','D')}>Review measurements</button>
+      <details><summary>All checks</summary>{data.run.alerts.slice(0,-1).join(' ')} Verify framing, access openings and vents.</details></div></Warn>
   </div>
 }
 function Batch({batch,go}) {
@@ -42,8 +43,10 @@ function Drywall({data,config,edit,go}) {
     <div className="compare"><div><small>Sheet</small><small>Layout</small><small>Cuts¹</small><small>Offcuts</small><small>Buy</small></div>
       {estimates.map(result=><button key={result.key} onClick={()=>edit({stock:result.key})} aria-pressed={result.key===config.stock} aria-label={`Choose ${result.key}`}><b>{format(result.key)}</b><span>{result.count}</span><span>{result.parts}</span><span>{(result.scrap/144).toFixed(1)} ft²</span><strong>{result.buy}</strong></button>)}
     </div><small>¹ Installed pieces, including full boards. Longer sheets can reduce seams but need a clear path inside.</small>
+    <div className="row"><span>All drywall · {format(config.stock)}</span><b>{data.buy} sheets to buy</b></div>
+    <small>{square(data.coverage)} net · {square(data.purchased)} purchased · {data.count} laid out + {data.buy-data.count} spare.</small>
     <details><summary>Available sizes & custom stock</summary>
-      <p>Planning sizes, not local inventory. American Gypsum lists 48″ widths in the 8–12′ range and 54″ at 12′ and 14′. Check 9′ and longer or wider specialty sheets with your supplier. <a href="https://www.americangypsum.com/products/lightroc-lightweight-gypsum-board" target="_blank" rel="noreferrer">Product sizes ↗</a></p>
+      <p>Sizes vary by product, not live store inventory. <a href="https://www.americangypsum.com/products/lightroc-lightweight-gypsum-board" target="_blank" rel="noreferrer">American Gypsum</a> lists 54″ at 12′ and 14′. The <a href="https://www.usg.com/content/dam/USG/pdpmovedocuments/sheetrock-ultralight-panels-submittal-en-wb2501.pdf" target="_blank" rel="noreferrer">USG range</a> spans 8–16′. Treat other 54″ combinations as specialty comparisons. Check exact lengths, specifications and transport before buying.</p>
       {[...formats,...config.custom].map(key=><Toggle key={key} checked={!config.disabled.includes(key)} onChange={on=>edit({disabled:on?config.disabled.filter(item=>item!==key):[...config.disabled,key]})}>{format(key)} {config.custom.includes(key)?'· custom':dims(key)[0]>48||dims(key)[1]>144?'· specialty':''}</Toggle>)}
       <form onSubmit={custom} className="insert"><div className="pair"><input placeholder="Width (in)" aria-label="Custom width" required name="size"/><input placeholder="Length (in)" aria-label="Custom length" required name="size"/></div><button className="soft"><Plus/>Add sheet</button>{error&&<small role="alert">{error}</small>}</form>
     </details>
@@ -95,7 +98,13 @@ function Wood({data,config,edit,go}) {
     <p>Assumes 1½″ plate thickness, one end stud per wall end, full room height, no corner laps or backing, and bottom plates clear of the door. A new door uses the frame as an approximate opening with paired kings, jacks, header and short studs. Confirm rough opening, member sizes, joints and all supports on site. Existing joists, ceiling and soffit framing, joint hardware and fasteners are excluded. No structural sizing is implied.</p></>
 }
 export default function Shopping(props) {
-  const {tab,setTab}=props
+  const {tab,setTab,data}=props
   const Component={Drywall,Ceiling,Framing:Wood}[tab]
-  return <div className="scroll" key={tab}><main className="workspace store"><div className="sticky"><h1>Shopping</h1><Buy {...props}/></div><section className="formPage"><div className="shopTabs"><Segments value={tab} options={['Drywall','Ceiling','Framing']} change={setTab}/></div><Component {...props}/></section></main></div>
+  const tile=data.groups.find(batch=>batch.tile)
+  const options=useRef(null)
+  const switchTo=next=>{setTab(next);options.current.scrollIntoView()}
+  return <div className="scroll"><main className="workspace store"><div className="sticky"><h1>Shopping</h1><Buy {...props} setTab={switchTo}/></div><section className="formPage" ref={options}><div className="shopTabs">
+    <Segments value={tab} options={['Drywall','Ceiling','Framing']} change={switchTo}/>
+    <button className="phone buyShortcut" onClick={event=>event.currentTarget.closest('.scroll').scrollTo(0,0)}><span aria-live="polite">{data.buy} sheets{tile?` · ${tile.buy} tiles`:''} · {data.wood.buy} sticks</span><span>Buy list <ArrowUp/></span></button>
+  </div><Component {...props}/></section></main></div>
 }

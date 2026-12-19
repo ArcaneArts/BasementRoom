@@ -85,6 +85,27 @@ test('measured box removes its footprint and wall contact only once',()=>{
   assert.equal(low.groups.filter(batch=>batch.tile).length,1)
   verify(low)
 })
+test('pack rounding, openings and finish changes reconcile independently',()=>{
+  const cut={face:'B',left:24,top:28,width:32,height:41,label:'Equipment'}
+  for(const module of ['24x24','24x48']) for(const across of [true,false]) {
+    const active=make({...boxed,access:[cut],mode:'tile',module,across,pack:8})
+    verify(active)
+    const [walls,tiles,box]=active.groups
+    assert.equal(tiles.prefix,'T')
+    assert.equal(tiles.count,tiles.parts)
+    assert.equal(tiles.buy,Math.ceil((tiles.parts+Math.ceil(tiles.parts*.1))/8)*8)
+    assert.equal(active.buy,walls.buy+box.buy)
+    assert.equal(walls.faces[0].net,131*95-32*41)
+    assert.equal(area(clip(walls.faces[0].shape,rect(32,41,24,28))),0)
+    assert.ok(tiles.faces[0].pieces.some(part=>part.area<part.width*part.height))
+  }
+  assert.throws(()=>make({access:[cut,cut]}),/must fit/)
+  assert.throws(()=>make({stock:'48x96',disabled:['48x96']}),/disabling/)
+  const support=make({supports:{B:[32,64,96]},orientation:'Vertical'}).faces[0]
+  assert.deepEqual(support.pieces.map(part=>part.left),[0,32,64,96])
+  assert.equal(support.unsupported,false)
+  assert.equal(make({supports:{B:[64]},orientation:'Vertical'}).faces[0].unsupported,true)
+})
 test('framing excludes existing walls and reconciles lengths, plates, kerf and spare sticks',()=>{
   const data=make({})
   assert.ok(data.wood.cuts.every(cut=>!['D','F'].includes(cut.face)))
