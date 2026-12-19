@@ -1,7 +1,7 @@
 import React,{useState,useRef,useLayoutEffect} from 'react'
 import {Box,Columns3,Focus,Hand,Layers,Minus,Move3d,Plus,RotateCcw,Ruler,ChevronDown,Scan} from 'lucide-react'
 import {along,bounds,dist,inch,next,rect,area} from './room.js'
-import {Measure,pathOf,center,line} from './Drawing.jsx'
+import {Measure,pathOf,center,labelPoint,line} from './Drawing.jsx'
 
 const rad=Math.PI/180
 const home={yaw:32,tilt:30,zoom:1,panX:0,panY:0}
@@ -126,12 +126,12 @@ function Boards({face,view,selection,pick,labels,roof=false,isolated=false}) {
     const chosen=selection.part===piece.id
     const single=active && !selection.part
     const points=piece.poly[0].map(map),span=bounds(points)
-    const [horiz,vert]=center(points)
     const show=labels && span.width>(view.small?30:45) && span.height>26 && (!face.plan||area([piece.poly])>300)
     const font=view.small?9:11
+    const anchor=show&&piece.area<piece.width*piece.height-.00001?labelPoint(piece.poly.map(ring=>ring.map(map)),font*3.3,font*1.84):center(points)
     return <g key={piece.id} className="modelPart" role="button" aria-label={`${face.name}, ${piece.id}`} onClick={()=>pick(face.id,piece.id)}>
       <path d={pathOf([piece.poly],map)} strokeLinejoin="round" fillRule="evenodd" stroke={chosen?'#1549cc':single?'#467bdf':'#8e9cab'} strokeWidth={chosen?2.3:single?1.35:1} fill={chosen?'url(#select)':single?'url(#blueprint)':fill}/>
-      {show&&<g transform={`translate(${horiz} ${vert})`} className="tag" pointerEvents="none"><rect x={-font*1.65} y={-font*.92} width={font*3.3} height={font*1.84} rx="5" fill={chosen?'#1041be':active?'#edf5ff':'#ffffff'} opacity={active?.97:.86}/><text fontSize={font} y=".34em" textAnchor="middle" fill={chosen?'white':active?'#144cbf':'#485b70'}>{piece.id}</text></g>}
+      {show&&anchor&&<g transform={`translate(${anchor})`} className="tag" pointerEvents="none"><rect x={-font*1.65} y={-font*.92} width={font*3.3} height={font*1.84} rx="5" fill={chosen?'#1041be':active?'#edf5ff':'#ffffff'} opacity={active?.97:.86}/><text fontSize={font} y=".34em" textAnchor="middle" fill={chosen?'white':active?'#144cbf':'#485b70'}>{piece.id}</text></g>}
     </g>
   })}
   {face.access.map((item,index)=><path key={index} d={pathOf([item.shape],map)} className="ghost"/>)}
@@ -165,7 +165,7 @@ function Wall({face,view,data,config,selection,pick,framed,isolated,labels,full}
 
 export default function Scene({data,config,selection,pick,mode,setMode,showDims,setDims}) {
   const [ref,size]=useBounds()
-  const [labels,setLabels]=useState(true),[duct,setDuct]=useState(false)
+  const [labels,setLabels]=useState(true),[duct,setDuct]=useState(data.run.measured)
   const {run,model}=data,roof=mode==='Ceiling',framed=mode==='Framing',full=mode==='Enclosed'
   const focus=data.faces.find(face=>face.id===selection.face)??{...data.ceiling,pieces:[]}
   const isolated=mode==='Isolate'&&focus
@@ -204,11 +204,12 @@ export default function Scene({data,config,selection,pick,mode,setMode,showDims,
         {!isolated&&<><Floor data={data} view={view}/>{far.map(renderWall)}
           {!roof&&<g onClick={()=>pick('D')} className="clickable"><Door {...{data,config,view}} show={!framed}/></g>}
           {near.map(renderWall)}
-          {(duct||run.boxed||run.measured)&&!roof&&run.footprint.map((poly,index)=><g key={index} pointerEvents="none">
+          {duct&&!roof&&run.footprint.map((poly,index)=><g key={index} pointerEvents="none">
             <path className="ghost" d={pathOf([poly],point=>project(lift(point,run.bottom)))}/>
             {poly[0].slice(1).map((point,pos)=><path key={pos} className="ghost" d={pathOf([[wallPoly(poly[0][pos],point,run.bottom,config.height)]],project)}/>)}</g>)}
           {run.boxed&&!roof&&data.faces.slice(6).map(face=><Boards key={face.id} {...{view,face,selection,pick,labels}}/>)}
           {roof&&(ceiling?<Boards face={ceiling} {...{view,selection,pick,labels}}/>:<path d={pathOf([[model.points]],point=>project(lift(point,config.height)))} stroke="#6483ae" fill="#dce8f5" opacity=".86"/>)}
+          {duct&&roof&&<path className="ghost" d={pathOf(run.footprint,point=>project(lift(point,data.level)))}/>}
         </>}
         {isolated&&(model.walls.some(wall=>wall.id===focus.id)?renderWall(focus):focus.pieces.length?<Boards face={focus} {...{view,selection,pick,labels}}/>:<path d={pathOf(focus.shape,point=>project(focus.map(point)))} stroke="#6483ae" fill="#dce8f5"/>)}
         {showDims&&<g pointerEvents="none">{measureWalls.map(wall=>{

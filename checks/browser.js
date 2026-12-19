@@ -103,6 +103,25 @@ async function fallback(browser) {
   await context.close()
 }
 
+async function checkOpening(page,name) {
+  await page.locator('#equipment summary').tap()
+  for(const [label,value] of [['Opening name','Service hatch'],['left','12'],['top','30'],['width','24'],['height','32']]) {
+    await field(page,label).fill(value)
+  }
+  await button(page,'Add opening').tap()
+  await button(page.locator('nav'),'Drawings').tap()
+  await setting(page,'Drawing surface').selectOption('B')
+  await text(page.locator('.stats'),'81.1 ft²')
+  const label=await page.locator('.flat .panel text').first().boundingBox()
+  const cut=await page.locator('.flat .ghost').boundingBox()
+  assert.ok(label.y+label.height<=cut.y || label.y>=cut.y+cut.height)
+  await shot(page,`${name}-opening`)
+  await button(page.locator('nav'),'Measurements').tap()
+  await page.locator('#equipment summary').tap()
+  await button(page,'Remove opening').tap()
+  await page.locator('.scroll').evaluate(element=>element.scrollTo(0,0))
+}
+
 async function exercise(browser,width,height) {
   const engine=browser.browserType().name(),name=`${engine}-${width}`
   const phone=width<1000,portrait=height>width
@@ -160,6 +179,7 @@ async function exercise(browser,width,height) {
     await text(inspector.locator('.eyebrow'),'Panel D01')
     await nav('Measurements')
     await fits(page,`${name} measurements`)
+    if(width===430) await checkOpening(page,name)
     if(width===390) {
       await press(button(page,'Areas by plane'))
       await text(page.locator('.areaList'),'139.6 ft²')

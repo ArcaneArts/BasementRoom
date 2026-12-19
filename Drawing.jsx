@@ -1,11 +1,20 @@
 import React,{useId} from 'react'
-import {along,bounds,dist,inch,next,square,num} from './room.js'
+import {along,area,bounds,clip,dist,inch,next,rect,square,num} from './room.js'
 
 export const pathOf = (polygons,map=point=>point) => polygons.flatMap(polygon=>polygon.map(ring=>'M'+ring.map(map).join('L')+'Z')).join('')
 export const line = (start,end) => `M${start}L${end}`
 export const center = points => {
   const box=bounds(points)
   return [box.left+box.width/2,box.top+box.height/2]
+}
+export function labelPoint(poly,width,height) {
+  const span=bounds(poly[0])
+  for(const [across,down] of [[.5,.5],[.5,.25],[.5,.75],[.25,.5],[.75,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75]]) {
+    const horiz=span.left+span.width*across,vert=span.top+span.height*down
+    const label=rect(width,height,horiz-width/2,vert-height/2)
+    if(Math.abs(area(clip(poly,label))-width*height)<.001) return [horiz,vert]
+  }
+  return null
 }
 export function Measure({start,end,offset,label,active=false,size=13}) {
   const length=dist(start,end)
@@ -61,14 +70,16 @@ export function Outline({face,selected,pick,small=false,stock=false,ghost=null})
     {!pieces.length&&face.shape&&<path d={pathOf(face.shape,project)} fill="var(--selection)" stroke="var(--blue)" fillRule="evenodd"/>}
     {pieces.map((piece,index)=>{
       const poly=stock?piece.cut:piece.poly
-      const points=poly[0].map(project), span=bounds(points), [horiz,vert]=center(points)
+      const points=poly[0].map(project), span=bounds(points)
       const active=selected===piece.id, rotate=span.width<43 && span.height>44
       const size=stock?piece.cutBox:piece
+      const irregular=piece.area<size.width*size.height-.00001
+      const anchor=irregular?labelPoint(poly.map(ring=>ring.map(project)),rotate?20:40,rotate?40:20):center(points)
       const dimensions=`${inch(size.width)} × ${inch(size.height)}`
-      const hasRoom=span.width>dimensions.length*8+10 && span.height>54 && !small
+      const hasRoom=!irregular && span.width>dimensions.length*8+10 && span.height>54 && !small
       return <g key={piece.id} className={'panel '+(active?'chosen':index%2?'odd':'')+(pick?' clickable':'')} onClick={()=>pick?.(piece)}>
         <path d={pathOf([poly],project)} fillRule="evenodd"/>
-        {Math.min(span.width,span.height)>(small?23:16) && Math.max(span.width,span.height)>40 && <text transform={`translate(${horiz} ${vert-(hasRoom?9:0)}) rotate(${rotate?-90:0})`} fontSize={small?16:17}>{piece.id}{hasRoom&&<tspan fontSize="13" x="0" dy="19">{dimensions}</tspan>}</text>}
+        {anchor && Math.min(span.width,span.height)>(small?23:16) && Math.max(span.width,span.height)>40 && <text transform={`translate(${anchor[0]} ${anchor[1]-(hasRoom?9:0)}) rotate(${rotate?-90:0})`} fontSize={small?16:17}>{piece.id}{hasRoom&&<tspan fontSize="13" x="0" dy="19">{dimensions}</tspan>}</text>}
       </g>
     })}
     {face.supports?.map(position=><path key={position} d={line(project([position,0]),project([position,box.height]))} stroke="var(--blue)" strokeDasharray="4 4" pointerEvents="none"/>)}
