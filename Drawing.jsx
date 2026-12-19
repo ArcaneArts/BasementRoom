@@ -1,0 +1,86 @@
+import React from 'react'
+import {along,bounds,dist,inch,next,square,num} from './room.js'
+
+export const pathOf = (polygons,map=point=>point) => polygons.flatMap(polygon=>polygon.map(ring=>'M'+ring.map(map).join('L')+'Z')).join('')
+export const line = (start,end) => `M${start}L${end}`
+export const center = points => {
+  const box=bounds(points)
+  return [box.left+box.width/2,box.top+box.height/2]
+}
+export function Measure({start,end,offset,label,active=false,size=13}) {
+  const length=dist(start,end)
+  if(length<1) return null
+  const angle=Math.atan2(end[1]-start[1],end[0]-start[0])*180/Math.PI
+  const side=Math.sign(offset)
+  const flip=Math.abs(angle)>90.1
+  return <g transform={`translate(${start}) rotate(${angle})`} className={'measure'+(active?' marked':'')}>
+    <path d={`M0 ${side*4}V${offset+5*side} M${length} ${side*4}V${offset+5*side} M0 ${offset}H${length} M-4 ${offset+4}l8 -8 M${length-4} ${offset+4}l8 -8`}/>
+    <text transform={`translate(${length/2} ${offset+side*size*1.05}) rotate(${flip?180:0})`} fontSize={size}>{label}</text>
+  </g>
+}
+
+export function Plan({model,focus,check,pick,compact=false}) {
+  const {box,walls,checks,points,opening,jamb,mid}=model
+  const side=compact?360:520, pad=compact?60:70
+  const scale=(side-2*pad)/Math.max(box.width,box.height)
+  const width=box.width*scale+pad*2, height=box.height*scale+pad*2
+  const project=([horiz,vert])=>[(horiz-box.left)*scale+pad,(vert-box.top)*scale+pad]
+  const {start,end}=walls[2], door=opening[0][1][0]-jamb
+  const hinge=along(start,end,jamb), tip=along(start,end,jamb+door)
+  const open=[hinge[0]-(tip[1]-hinge[1]),hinge[1]+tip[0]-hinge[0]]
+  const selected=checks[check]
+  return <svg className="draft" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Floor plan. Back at top, entry at lower right.">
+    <path d={pathOf([[points]],project)} className="paper"/>
+    {walls.map((wall,index)=>{
+      const from=project(wall.start),to=project(wall.end)
+      const marked=focus===wall.id && !selected
+      return <g key={wall.id} className={pick?'clickable':''} onClick={()=>pick?.(wall.id)}>
+        <path d={index===2?line(from,project(hinge))+line(project(tip),to):line(from,to)} fill="none" stroke={marked?'var(--blue)':'currentColor'} strokeWidth="6" strokeLinecap="square"/>
+        <Measure start={from} end={to} offset={-23} label={inch(wall.width)} active={marked} size={compact?14:16}/>
+        <path stroke="transparent" strokeWidth="33" d={line(from,to)}/>
+        <text x={from[0]} y={from[1]} className="vertex">{['A','B','C','D','E'][index]}</text>
+      </g>
+    })}
+    <path d={line(project(hinge),project(open))} stroke="currentColor" strokeWidth="2"/>
+    <path d={`M${project(open)} A${door*scale} ${door*scale} 0 0 0 ${project(tip)}`} fill="none" stroke="currentColor" strokeDasharray="4 3"/>
+    {!selected && <g className="planInfo"><text x={width/2} y={height/2-10}>Floor area</text><text x={width/2} y={height/2+12}>{square(model.floor)}</text><text x={project(mid)[0]-12} y={project(mid)[1]-15} fontSize="11">{inch(door)}</text></g>}
+    {selected && <g className="marked"><path d={line(project(selected.start),project(selected.end))} stroke="currentColor" strokeDasharray="5 3" strokeWidth="2"/>{[selected.start,selected.end].map((point,index)=><circle key={index} cx={project(point)[0]} cy={project(point)[1]} r="5" fill="currentColor"/>)}</g>}
+  </svg>
+}
+
+export function Outline({face,selected,pick,small=false,stock=false,ghost=null}) {
+  const {box,pieces}=face
+  const pad=small?12:64, side=small?300:500
+  const scale=(side-pad*2)/Math.max(box.width,box.height)
+  const width=box.width*scale+pad*2,height=box.height*scale+pad*2
+  const project=([horiz,vert])=>[(horiz-box.left)*scale+pad,(face.up?box.height-vert+box.top:vert-box.top)*scale+pad]
+  return <svg className="draft" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={face.name+' cutting diagram'}>
+    <defs><pattern id="waste" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="var(--sub)" opacity=".35"/></pattern></defs>
+    {stock && <rect x={pad} y={pad} width={width-pad*2} height={height-pad*2} fill="url(#waste)" stroke="currentColor"/>}
+    {pieces.map((piece,index)=>{
+      const poly=stock?piece.cut:piece.poly
+      const points=poly[0].map(project), span=bounds(points), [horiz,vert]=center(points)
+      const active=selected===piece.id, rotate=span.width<43 && span.height>44
+      const hasRoom=span.width>85 && span.height>54 && !small
+      return <g key={piece.id} className={'panel '+(active?'chosen':index%2?'odd':'')+(pick?' clickable':'')} onClick={()=>pick?.(piece)}>
+        <path d={pathOf([poly],project)} fillRule="evenodd"/>
+        {Math.min(span.width,span.height)>13 && Math.max(span.width,span.height)>40 && <text transform={`translate(${horiz} ${vert-(hasRoom?9:0)}) rotate(${rotate?-90:0})`} fontSize={small?11:14}>{piece.id}{hasRoom&&<tspan fontSize="11" x="0" dy="19">{inch(piece.width)} × {inch(piece.height)}</tspan>}</text>}
+      </g>
+    })}
+    {face.supports?.map(position=><path key={position} d={line(project([position,0]),project([position,box.height]))} stroke="var(--blue)" strokeDasharray="4 4" pointerEvents="none"/>)}
+    {face.opening && <g className="planInfo" transform={`translate(${center(face.opening[0].map(project))})`}><text y="-9">Door</text><text y="10">{inch(face.door)} × {inch(face.head)}</text></g>}
+    {ghost && <path d={pathOf(ghost,project)} className="ghost"/>}
+    {face.access?.map((item,index)=><path key={index} className="ghost" d={pathOf([item.shape],project)}/>)}
+    {!small && <><Measure start={[pad,pad]} end={[width-pad,pad]} offset={-22} label={inch(box.width)} size={16}/><Measure start={[pad,height-pad]} end={[pad,pad]} offset={-22} label={inch(box.height)} size={16}/>
+      {face.plan && face.outline.map((start,index)=>{
+        const end=next(face.outline,index)
+        if (Math.abs(start[0]-end[0])<.001||Math.abs(start[1]-end[1])<.001) return null
+        return <Measure key={index} start={project(start)} end={project(end)} offset={-18} label={inch(dist(start,end))}/>
+      })}
+      <text x={width/2} y={height-pad+28} className="origin">{face.caption}</text></>}
+  </svg>
+}
+
+export function vertices(poly) {
+  return poly.map(ring=>ring.slice(0,dist(ring[0],ring.at(-1))<1e-6?-1:undefined).map(point=>`(${point.map(num).join(', ')})`).join(' → ')).join(' / opening: ')
+}
