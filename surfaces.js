@@ -1,16 +1,19 @@
 import {area,along,bounds,clip,codes,dist,epsilon,exclude,initial,inch,ray,rect,room} from './room.js'
 import {available,dims,formats,group} from './layout.js'
 import {framing} from './wood.js'
+import {flooring,budget,validateMaterials} from './materials.js'
 
-const optional = ['beam','buildUp','runX','runY','runWidth','runLength']
+const optional = ['beam','buildUp','runX','runY','runWidth','runLength','boxArea','plankWidth','plankLength','planksPerBox']
 const choices={anchor:['front','right'],mode:['walls','drywall','tile'],plane:['reference','boxed','dropped'],orientation:['Auto','Horizontal','Vertical'],module:['24x24','24x48'],theme:['System','Light','Dark'],lumber:['2×4','2×6'],headerType:['2×4','2×6','2×8','2×10','2×12'],topPlates:[1,2],headerPlies:[1,2,3],stick:[96,108,120,144,168,192]}
 function validate(config) {
+  validateMaterials(config)
+  if(!['box','area','plank'].includes(config.floorUnit)) throw Error('Choose a price per box, square foot or plank.')
   for(const [key,defaultValue] of Object.entries(initial)) {
     const value=config[key]
     if(optional.includes(key)&&value===null) continue
     if(typeof defaultValue==='number'||defaultValue===null) {
-      const min=['angle','runX','runY'].includes(key)?-600:['offset','spare','woodExtra','buildUp','kerf','drop','blocking'].includes(key)?0:0.01
-      const max=['spare','woodExtra'].includes(key)?100:600
+      const min=['angle','runX','runY'].includes(key)?-600:['offset','spare','woodExtra','buildUp','kerf','drop','blocking','owned','floorWaste'].includes(key)?0:0.01
+      const max=['spare','woodExtra','floorWaste'].includes(key)?100:600
       if(!Number.isFinite(value)||value<min||value>max) throw Error(`${key}: use a value between ${min} and ${max}.`)
     }
     if(typeof defaultValue==='boolean' && typeof value!=='boolean') throw Error(`Invalid ${key}.`)
@@ -125,5 +128,6 @@ export function estimate(data,config,key=config.stock) {
 
 export function plan(config) {
   const data=surfaces(config)
-  return {...data,...estimate(data,config)}
+  const result={...data,...estimate(data,config),floor:flooring(data.model,config)}
+  return {...result,budget:budget(result,config)}
 }

@@ -57,6 +57,16 @@ export function Plan({model,focus,check,pick,compact=false}) {
   </svg>
 }
 
+const oak=['#ba8965','#c19372','#ac7c5b','#c89e7a','#af8264','#bf9170','#b38360','#ceaa88','#ba906e','#b5805a','#c29772']
+export function Planks({face,project,selected,pick}) {
+  return <g className="planks" strokeLinejoin="round">{face.pieces.map((piece,index)=>{
+    const active=piece.id===selected
+    return <path key={piece.id} className={(pick?'clickable ':'')+(active?'chosen':'')} role={pick?'button':undefined} aria-label={pick?`Plank ${piece.id}`:undefined}
+      onClick={pick?()=>pick(piece):undefined} d={pathOf([piece.poly],project)} fill={active?'#538bfa':oak[(index*7+piece.row*3)%oak.length]}
+      stroke={active?'#124ccc':'#78533d'} strokeWidth={active?2:.58} vectorEffect="non-scaling-stroke"/>
+  })}</g>
+}
+
 export function Outline({face,selected,pick,small=false,stock=false,ghost=null}) {
   const waste=useId()
   const {box,pieces}=face
@@ -68,7 +78,7 @@ export function Outline({face,selected,pick,small=false,stock=false,ghost=null})
     {stock && <><defs><pattern id={waste} width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="var(--sub)" opacity=".35"/></pattern></defs>
       <rect x={pad} y={pad} width={width-pad*2} height={height-pad*2} fill={`url(#${waste})`} stroke="currentColor"/></>}
     {!pieces.length&&face.shape&&<path d={pathOf(face.shape,project)} fill="var(--selection)" stroke="var(--blue)" fillRule="evenodd"/>}
-    {pieces.map((piece,index)=>{
+    {face.id==='V'?<Planks {...{face,project,selected,pick}}/>:pieces.map((piece,index)=>{
       const poly=stock?piece.cut:piece.poly
       const points=poly[0].map(project), span=bounds(points)
       const active=selected===piece.id, rotate=span.width<43 && span.height>44

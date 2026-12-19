@@ -24,6 +24,46 @@ test('field geometry and working dimensions remain distinct',()=>{
   assert.throws(()=>make({door:47}),/exceed/)
 })
 
+test('flooring preview clips every row and never guesses box coverage',()=>{
+  const base=make({})
+  assert.equal(base.floor.buy,null)
+  assert.equal(base.floor.threshold,19.20)
+  assert.equal(base.floor.required,null)
+  for(const floorAcross of [true,false]) {
+    const {floor,model}=make({floorAcross,rightAngle:88,plankWidth:7.25,plankLength:48})
+    inside([[model.points]],floor.face.pieces.map(part=>part.poly))
+    assert.equal(floor.buy,null)
+  }
+  assert.equal(make({boxArea:19.19}).floor.buy,1)
+  assert.equal(make({boxArea:19.2}).floor.buy,0)
+  assert.equal(make({boxArea:20,owned:0}).floor.buy,8)
+  assert.equal(make({boxArea:20,owned:10}).floor.buy,0)
+  assert.equal(make({boxArea:20,floorWaste:0}).floor.required,7)
+  assert.equal(make({plankWidth:6,plankLength:48,planksPerBox:8}).floor.coverage,16)
+  assert.throws(()=>make({owned:1.2}),/whole/)
+  assert.throws(()=>make({boxArea:0}),/boxArea/)
+})
+
+test('costs follow live stock, price basis and whole box purchases',()=>{
+  const prices={'floor:box':42.99,'floor:area':2.5,'floor:plank':3,'board:48x96':12.5,'wood:2×4:96':4,'wood:2×4 treated:96':6}
+  const setup={prices,boxArea:16,planksPerBox:8}
+  const {budget,floor}=make(setup)
+  assert.equal(floor.required,10)
+  assert.equal(floor.buy,2)
+  assert.equal(budget.total,468.98)
+  assert.equal(budget.project,812.9)
+  assert.equal(budget.missing,0)
+  assert.equal(make({...setup,floorUnit:'area'}).budget.total,463)
+  assert.equal(make({...setup,floorUnit:'plank'}).budget.total,431)
+  assert.equal(make({...setup,owned:20}).budget.total,383)
+  assert.equal(make({...setup,stock:'48x120'}).budget.missing,1)
+  assert.equal(make({...setup,mode:'tile'}).budget.missing,1)
+  assert.equal(make({...setup,mode:'drywall'}).budget.total,556.48)
+  assert.equal(make({...setup,flooring:false}).budget.total,383)
+  assert.equal(make({prices}).budget.missing,1)
+  assert.throws(()=>make({prices:{sample:-5}}),/price/)
+})
+
 test('one sheet, boundary crossing, and genuine offcut reuse',()=>{
   const sample=widths=>group(widths.map((wide,index)=>({id:`A${index}`,shape:[rect(wide,95)],box:bounds(rect(wide,95)[0])})),'48x96','S',initial)
   assert.equal(sample([48]).count,1)

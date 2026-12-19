@@ -1,7 +1,7 @@
 import React,{useState,useRef,useLayoutEffect} from 'react'
 import {Box,Columns3,Focus,Hand,Layers,Minus,Move3d,Plus,RotateCcw,Ruler,ChevronDown,Scan} from 'lucide-react'
 import {along,bounds,dist,inch,next,rect,area} from './room.js'
-import {Measure,pathOf,center,labelPoint,line} from './Drawing.jsx'
+import {Measure,Planks,pathOf,center,labelPoint,line} from './Drawing.jsx'
 
 const rad=Math.PI/180
 const home={yaw:32,tilt:30,zoom:1,panX:0,panY:0}
@@ -14,6 +14,7 @@ const timber=['#f6d3a3','#e7b477','#cb9359','#9c6239']
 export function useBounds() {
   const ref=useRef(null),[size,resize]=useState({width:800,height:600})
   useLayoutEffect(()=>{
+    resize(ref.current.getBoundingClientRect())
     const observer=new ResizeObserver(([entry])=>resize(entry.contentRect))
     observer.observe(ref.current)
     return ()=>observer.disconnect()
@@ -27,6 +28,8 @@ export function useCamera(orbit=true,reset=home) {
   const handlers={
     onPointerDown(event) {
       if(!pointers.current.size) moved.current=false
+      else moved.current=true
+      if(pointers.current.size>=2)return
       pointers.current.set(event.pointerId,[event.clientX,event.clientY])
     },
     onPointerMove(event) {
@@ -39,7 +42,14 @@ export function useCamera(orbit=true,reset=home) {
       active.set(event.pointerId,after)
       const other=Array.from(active.values()).find(point=>point!==after)
       const deltaX=after[0]-before[0],deltaY=after[1]-before[1]
-      if(other) zoom(dist(after,other)/Math.max(1,dist(before,other)))
+      if(other) {
+        const radius=dist(before,other),nextRadius=dist(after,other)
+        if(Math.min(radius,nextRadius)<5)return
+        const angle=point=>Math.atan2(point[1]-other[1],point[0]-other[0])/rad
+        const turn=(angle(after)-angle(before)+540)%360-180
+        set(previous=>({...previous,zoom:clamp(previous.zoom*nextRadius/radius,.5,5),
+          yaw:previous.yaw+(orbit?turn:0),panX:previous.panX+deltaX/2,panY:previous.panY+deltaY/2}))
+      }
       else if(!orbit||pan||event.shiftKey) set(previous=>({...previous,panX:previous.panX+deltaX,panY:previous.panY+deltaY}))
       else set(previous=>({...previous,yaw:previous.yaw+deltaX*.42,tilt:clamp(previous.tilt+deltaY*.32,8,84)}))
     },
@@ -101,11 +111,11 @@ function Door({data,config,view,show=true}) {
     {frame(jamb,jamb+1.3,0)}{frame(jamb+config.door-1.3,jamb+config.door,0)}{frame(jamb,jamb+config.door,config.head-1.5)}</>}
   </g>
 }
-function Floor({data,view}) {
+function Floor({data,view,vinyl,pick,selection,focused=false}) {
   const {points,box}=data.model,{project,scale}=view
   const outline=points.map(project).join(' ')
   const lines=[]
-  for(let row=0;row<box.height;row+=18) {
+  for(let row=0;!vinyl&&row<box.height;row+=18) {
     const depth=box.top+row
     lines.push(line(project([box.left,depth]),project([box.left+box.width,depth])))
     for(let col=0;col<box.width;col+=36) lines.push(line(project([box.left+col,depth]),project([box.left+col,depth+18])))
@@ -114,8 +124,11 @@ function Floor({data,view}) {
     <defs><clipPath id="footprint"><polygon points={outline}/></clipPath></defs>
     <polygon points={outline} transform={`translate(0 ${scale*6})`} filter="url(#shadow)" opacity=".24" fill="#243448"/>
     <Prism {...view} ring={points} base={-4} top={0} colors={['url(#concrete)','#b6bfca','#8996a5','#a2afbc']}/>
-    <g clipPath="url(#footprint)" pointerEvents="none"><path d={lines.join('')} stroke="#86929b" strokeWidth=".55" opacity=".27"/>
-      {data.model.walls.filter(view.visible).map(wall=><path key={wall.id} d={line(project(wall.start),project(wall.end))} stroke="#283853" opacity=".22" strokeWidth={scale*11} filter="url(#shadow)"/>)}</g>
+    {vinyl&&<g className="clickable" onClick={focused?undefined:()=>pick('V')}>
+      <Planks face={data.floor.face} project={project} selected={selection.part} pick={focused?piece=>pick('V',piece.id):undefined}/>
+    </g>}
+    {!focused&&<g clipPath="url(#footprint)" pointerEvents="none"><path d={lines.join('')} stroke="#86929b" strokeWidth=".55" opacity=".27"/>
+      {data.model.walls.filter(view.visible).map(wall=><path key={wall.id} d={line(project(wall.start),project(wall.end))} stroke="#283853" opacity=".22" strokeWidth={scale*11} filter="url(#shadow)"/>)}</g>}
   </g>
 }
 function Boards({face,view,selection,pick,labels,roof=false,isolated=false}) {
@@ -163,18 +176,19 @@ function Wall({face,view,data,config,selection,pick,framed,isolated,labels,full}
   </g>
 }
 
-export default function Scene({data,config,selection,pick,mode,setMode,showDims,setDims}) {
+export default function Scene({data,config,selection,pick,mode,setMode,showDims,setDims,go}) {
   const [ref,size]=useBounds()
   const [labels,setLabels]=useState(true),[duct,setDuct]=useState(data.run.measured)
   const {run,model}=data,roof=mode==='Ceiling',framed=mode==='Framing',full=mode==='Enclosed'
-  const focus=data.faces.find(face=>face.id===selection.face)??{...data.ceiling,pieces:[]}
+  const flooring=mode==='Flooring'
+  const focus=flooring?data.floor.face:data.faces.find(face=>face.id===selection.face)??{...data.ceiling,pieces:[]}
   const isolated=mode==='Isolate'&&focus
   const ceiling=data.faces.find(face=>face.id==='C')
   const facing=focus.up?-Math.atan2(focus.end[1]-focus.start[1],focus.end[0]-focus.start[0])/rad:0
-  const reset=isolated&&focus.up?{...home,yaw:facing,tilt:12}:roof||isolated?{...home,yaw:0,tilt:69}:
+  const reset=flooring?{...home,yaw:0,tilt:74}:isolated&&focus.up?{...home,yaw:facing,tilt:12}:roof||isolated?{...home,yaw:0,tilt:69}:
     focus.up&&!full&&Math.cos((home.yaw-facing)*rad)<=0?{...home,yaw:24+facing}:home
   const {camera,set,handlers,toolbar}=useCamera(true,reset)
-  const view=projection(size,camera,data,config,isolated)
+  const view=projection(size,camera,data,config,flooring?focus:isolated)
   const {project,visible,depth,small}=view
   const walls=data.faces.slice(0,5).sort((first,second)=>depth(first.start)+depth(first.end)-depth(second.start)-depth(second.end))
   const far=walls.filter(visible),near=walls.filter(wall=>!visible(wall))
@@ -187,13 +201,14 @@ export default function Scene({data,config,selection,pick,mode,setMode,showDims,
     previous.current=mode
   },[mode,focus.id])
   const chooseMode=value=>{
-    if(value==='Ceiling')pick('C')
-    else if(value!=='Isolate' && focus.plan)pick('B')
+    if(value==='Flooring')pick('V')
+    else if(value==='Ceiling')pick('C')
+    else if(flooring||value!=='Isolate' && focus.plan)pick('B')
     setMode(value)
   }
   return <div className="stage">
-    <div className="stageHead"><label className="island dropdown"><Box/>{mode}<ChevronDown/><select aria-label="Model view" value={mode} onChange={event=>chooseMode(event.target.value)}>{['Cutaway','Enclosed','Framing','Ceiling','Isolate'].map(name=><option key={name}>{name}</option>)}</select></label>
-      <div className="island switches"><button aria-pressed={showDims} title="Dimensions" onClick={()=>setDims(!showDims)}><Ruler/></button><button title="Panel labels" aria-pressed={labels} onClick={()=>setLabels(!labels)}><Layers/></button><button title="Duct outline" aria-pressed={duct} onClick={()=>setDuct(!duct)}><Columns3/></button></div>
+    <div className="stageHead"><label className="island dropdown"><Box/>{mode}<ChevronDown/><select aria-label="Model view" value={mode} onChange={event=>chooseMode(event.target.value)}>{['Cutaway','Enclosed','Framing','Ceiling','Flooring','Isolate'].map(name=><option key={name}>{name}</option>)}</select></label>
+      <div className="island switches"><button aria-pressed={showDims} title="Dimensions" onClick={()=>setDims(!showDims)}><Ruler/></button>{flooring?<button className="link" onClick={()=>go('Shopping','Flooring')}>Box details</button>:<><button title="Panel labels" aria-pressed={labels} onClick={()=>setLabels(!labels)}><Layers/></button><button title="Duct outline" aria-pressed={duct} onClick={()=>setDuct(!duct)}><Columns3/></button></>}</div>
     </div>
     <div className="viewPort" ref={ref} {...handlers}>
       <svg className="scene" width="100%" height="100%" aria-label="Orbiting room cutaway" role="img">
@@ -201,7 +216,7 @@ export default function Scene({data,config,selection,pick,mode,setMode,showDims,
           {Object.entries({concrete:['#c8cdd3','#f3f1eb'],shade:['#bcc8d6','#dce4ec'],lit:['#f9fafc','#d8dfe6'],roof:['#fdfdfd','#dee4ee'],blueprint:['#dfedff','#a0c6ff'],select:['#8bbdff','#4588ef']}).map(([key,pair])=><linearGradient key={key} id={key} x2=".25" y2="1"><stop stopColor={pair[0]}/><stop offset="1" stopColor={pair[1]}/></linearGradient>)}
           <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation={small?4:10}/></filter>
         </defs>
-        {!isolated&&<><Floor data={data} view={view}/>{far.map(renderWall)}
+        {flooring?<Floor {...{data,view,pick,selection}} vinyl focused/>:!isolated&&<><Floor {...{data,view,pick,selection}} vinyl={config.flooring&&!framed}/>{far.map(renderWall)}
           {!roof&&<g onClick={()=>pick('D')} className="clickable"><Door {...{data,config,view}} show={!framed}/></g>}
           {near.map(renderWall)}
           {duct&&!roof&&run.footprint.map((poly,index)=><g key={index} pointerEvents="none">
@@ -213,16 +228,16 @@ export default function Scene({data,config,selection,pick,mode,setMode,showDims,
         </>}
         {isolated&&(model.walls.some(wall=>wall.id===focus.id)?renderWall(focus):focus.pieces.length?<Boards face={focus} {...{view,selection,pick,labels}}/>:<path d={pathOf(focus.shape,point=>project(focus.map(point)))} stroke="#6483ae" fill="#dce8f5"/>)}
         {showDims&&<g pointerEvents="none">{measureWalls.map(wall=>{
-          const raised=(visible(wall)||isolated||roof||full),up=raised?(roof?data.level:wall.height+(wall.base??0)):0
+          const raised=!flooring&&(visible(wall)||isolated||roof||full),up=raised?(roof?data.level:wall.height+(wall.base??0)):0
           const from=project(lift(wall.start,up)),to=project(lift(wall.end,up))
           if(dist(from,to)<(small?39:65)) return null
           return <Measure key={wall.id} start={from} end={to} offset={small?-15:-24} label={inch(wall.width)} active={selection.face===wall.id} size={small?11:14}/>
         })}
-        {high&&!roof&&!isolated&&camera.tilt<58&&<Measure start={project(high)} end={project(lift(high,config.height))} offset={small?-15:-26} label={inch(config.height)} size={small?11:14}/>}
+        {high&&!flooring&&!roof&&!isolated&&camera.tilt<58&&<Measure start={project(high)} end={project(lift(high,config.height))} offset={small?-15:-26} label={inch(config.height)} size={small?11:14}/>}
         </g>}
       </svg>
     </div>
-    <div className="stageFoot"><div className="compass"><svg viewBox="-25 -25 50 50"><g transform={`rotate(${camera.yaw})`}><path d="M0 -17L7 11L0 6L-7 11Z" fill="var(--blue)"/><path d="M0 -17V6L-7 11Z" fill="var(--ink)"/></g></svg>Back</div>{toolbar}<button title="Isolate selection" className="island isolate" onClick={()=>chooseMode(isolated?'Cutaway':'Isolate')}><Focus/> {isolated?'All walls':'Isolate'}</button></div>
-    {((roof&&!ceiling)||(duct&&!run.measured))&&<div className="floatingNote">{roof&&!ceiling?'Reference only · add a ceiling in Shopping':'Provisional duct · measure in the room'}</div>}
+    <div className="stageFoot"><div className="compass"><svg viewBox="-25 -25 50 50"><g transform={`rotate(${camera.yaw})`}><path d="M0 -17L7 11L0 6L-7 11Z" fill="var(--blue)"/><path d="M0 -17V6L-7 11Z" fill="var(--ink)"/></g></svg>Back</div>{toolbar}<button title="Isolate selection" className="island isolate" onClick={()=>chooseMode(isolated||flooring?'Cutaway':'Isolate')}><Focus/> {isolated||flooring?'All walls':'Isolate'}</button></div>
+    {!flooring&&((roof&&!ceiling)||(duct&&!run.measured))&&<div className="floatingNote">{roof&&!ceiling?'Reference only · add a ceiling in Shopping':'Provisional duct · measure in the room'}</div>}
   </div>
 }

@@ -11,6 +11,8 @@ export const initial = {
   pack: 1, spare: 10, disabled: [], custom: [], access: [], supports: {},
   existing: ['F','D'], spacing: 16, lumber: '2×4', stick: 96, topPlates: 2, kerf: 0.125,
   woodExtra: 10, headerType: '2×6', headerPlies: 2, treated: true, align: false, blocking: 0,
+  flooring:true, owned:8, boxArea:null, plankWidth:null, plankLength:null, planksPerBox:null,
+  floorWaste:10, floorAcross:false, floorUnit:'box', prices:{},
   checks: [51, 6, 9.5, 203, 132, 163, 179], theme: 'System'
 }
 export const names = ['Back wall','Right wall','Door wall','Front wall','Left wall']

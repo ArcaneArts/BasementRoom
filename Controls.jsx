@@ -7,14 +7,16 @@ import {wallName} from './wood.js'
 export function Select({label,value,options,onChange,disabled=false}) {
   return <label className="control"><span>{label}</span><span className="select"><select disabled={disabled} value={value} onChange={event=>onChange(event.target.value)}>{options.map(item=>Array.isArray(item)?<option value={item[0]} key={item[0]}>{item[1]}</option>:<option key={item}>{item}</option>)}</select><ChevronDown/></span></label>
 }
-export function Field({label,value,unit='in',onSave,optional=false,original,focus,link,text=false,hint}) {
+export function Field({label,value,unit='in',onSave,optional=false,original,focus,link,text=false,hint,inputMode,placeholder}) {
   const plain=value==null?'':String(value)
   const [draft,setDraft]=useState(plain),[error,fail]=useState('')
   useEffect(()=>{setDraft(plain);fail('')},[plain])
   function save() {
     if(draft===plain) {fail('');return}
     try {
-      const result=onSave(text?draft:!draft.trim() && optional?null:readInches(draft))
+      const raw=unit==='$'?draft.trim().replace(/^\$\s*/,''):draft.trim()
+      if((draft.trim()||!optional)&&inputMode&&!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)) throw Error('Enter a nonnegative number.')
+      const result=onSave(text?draft:!draft.trim() && optional?null:readInches(raw))
       if(result) throw Error(result)
       fail('')
     } catch(error) {fail(error.message)}
@@ -22,7 +24,7 @@ export function Field({label,value,unit='in',onSave,optional=false,original,focu
   return <div className="field"><div className="control"><div>
     {link?<button className="textLink" onClick={link}>{label}<ArrowRight/></button>:<label>{label}</label>}
     <small>{hint??(unit==='in'&&value!=null?`${inch(value)} · ${feet(value)}`:null)}{original!==undefined&&` · tape ${original}`}</small></div>
-    <label className={'entry'+(text?' textEntry':'')}><input aria-label={label} value={draft} placeholder={optional?'Needed':''} autoComplete="off" enterKeyHint="done" onFocus={event=>{event.target.select();focus?.()}} onChange={event=>setDraft(event.target.value)} onBlur={save} onKeyDown={event=>{if(event.key==='Enter') event.target.blur();if(event.key==='Escape'){setDraft(plain);fail('')}}}/>{unit}</label>
+    <label className={'entry'+(text?' textEntry':'')}>{unit==='$'&&'$'}<input aria-label={label} value={draft} inputMode={inputMode} placeholder={placeholder??(optional?'Needed':'')} autoComplete="off" enterKeyHint="done" onFocus={event=>{event.target.select();focus?.()}} onChange={event=>setDraft(event.target.value)} onBlur={save} onKeyDown={event=>{if(event.key==='Enter') event.target.blur();if(event.key==='Escape'){setDraft(plain);fail('')}}}/>{unit!=='$'&&unit}</label>
   </div>{error&&<small role="alert">Not applied. {error} <button className="link" onClick={()=>{setDraft(plain);fail('')}}>Undo</button></small>}</div>
 }
 export function Toggle({children,checked,onChange}) {
@@ -113,6 +115,6 @@ export function Measurements({config,edit,data,go,selection,select}) {
   </main></div>
 }
 export function Areas({data,go}) {
-  const list=[...data.walls,data.ceiling,...data.soffit]
-  return <div className="areaList"><div><small>Surface</small><small>Gross</small><small>Net</small></div>{[...list,{name:'Floor',id:'P',gross:data.model.floor,net:data.model.floor}].map(face=><div key={face.id}><button className="textLink" onClick={()=>go('Drawings',face.id)}>{face.name}</button><span>{square(face.gross)}</span><span>{square(face.net)}</span></div>)}<small>Net excludes openings and hidden faces. Floor is for reference. Ceiling is {data.groups.length>1?'included':'not in this order'}.</small></div>
+  const list=[...data.walls,data.ceiling,...data.soffit,data.floor.face]
+  return <div className="areaList"><div><small>Surface</small><small>Gross</small><small>Net</small></div>{list.map(face=><div key={face.id}><button className="textLink" onClick={()=>go('Drawings',face.id)}>{face.name}</button><span>{square(face.gross)}</span><span>{square(face.net)}</span></div>)}<small>Net excludes openings and hidden faces. Ceiling is {data.groups.length>1?'included':'not in this order'}.</small></div>
 }

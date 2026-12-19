@@ -4,6 +4,7 @@ import {inch,square} from './room.js'
 import {woodLabel,wallName} from './wood.js'
 import {precision,describe} from './layout.js'
 import {groupTitle} from './Shopping.jsx'
+import {layoutNote,floorOrder,costSummary,priceLine} from './materials.js'
 
 function LumberRows({batch}) {
   const rows=[]
@@ -21,6 +22,7 @@ export function Report({data,config}) {
   const sheets=data.sheets.filter(sheet=>!sheet.id.startsWith('T'))
   return <div className="report">
     <section><h1>Basement · supply list</h1><p>{square(data.model.floor)} floor · {inch(data.model.perimeter)} perimeter · {inch(config.height)} height</p>
+      {config.flooring&&<p><b>Vinyl flooring:</b> {floorOrder(data.floor,config)}</p>}
       <h2>Board & tile</h2>{data.groups.map(batch=><div className="printRow" key={batch.prefix}><b>{groupTitle(batch)}</b>{describe(batch)}<small>{square(batch.coverage)} net · {square(batch.scrap)} offcuts before spares</small></div>)}
       <p>{data.buy} drywall sheets in total · {square(data.coverage)} to cover · {config.spare}% spare allowance per material group.</p>
       <h2>Wall framing</h2>{data.wood.stock.map(batch=><div className="printRow" key={woodLabel(batch)}><b>{woodLabel(batch)}</b>{batch.boards.length} cut + {batch.extra} spare</div>)}
@@ -30,6 +32,13 @@ export function Report({data,config}) {
       <h2>Tape checks · measured vs. modeled</h2>
       {data.model.checks.map(check=><div key={check.label} className="printRow"><b>{check.label}</b>{inch(check.observed)} tape · {check.actual.toFixed(2)}″ model</div>)}
       <p>The door reading may not start at the midpoint. Check the clipped corner and both returns before cutting.</p>
+    </section>
+    <section><h1>Material costs</h1>
+      {data.budget.lines.map(line=><div className="printRow" key={line.key}>{priceLine(line)}</div>)}
+      <p><b>{costSummary(data.budget)}</b></p>
+      <p>Includes spares. Excludes unknown prices, labor and accessories. Project value includes the boxes used from existing stock.</p>
+      {config.flooring&&<><h2>Vinyl flooring · {data.floor.face.orientation}</h2><p>{floorOrder(data.floor,config)}</p>
+        <Outline face={data.floor.face}/><p>{layoutNote(data.floor)}. Preview shows a one-third stagger. Verify dimensions, joint spacing and perimeter gaps before cutting.</p></>}
     </section>
     <section><h1>Floor plan</h1><p>Back at top · A back left, B back right, C right joint, D front joint, E front left. Assumed door swing.</p><Plan model={data.model}/>
       {[...data.walls,data.ceiling,...data.soffit].map(face=><div className="printRow" key={face.id}><b>{face.name}</b>{square(face.gross)} gross · {square(face.net)} net</div>)}

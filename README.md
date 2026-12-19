@@ -12,10 +12,12 @@ The room defaults are public. The app stores edits in the browser, without an ac
 
 ## Find a cut or check a measurement
 
-- **Model:** Drag to orbit, pinch or use +/− to zoom. Tap the door or choose a wall by name. Choose *Isolate* for a straight view, *Framing* for the stud sketch or *Ceiling* to reveal the top. Open the phone inspector with the chevron to see each piece.
+- **Model:** Drag to orbit. Use two fingers to pinch, twist and pan together. Tap the wood floor or choose *Flooring* for an unobstructed view, then tap a plank for its dimensions. Choose *Isolate* for a wall, *Framing* for the studs or *Ceiling* for the top. Open the inspector with the chevron and expand **Panel list** to find a piece by ID.
 - **Drawings:** Choose *Plan*, *Elevation* or *Stock*. A piece such as D01 keeps its ID across views. Select a source sheet to see all its cuts. Hatching is unused material. Cut coordinates on stock run right and down from its top left. Wall elevations face the wall from inside, starting at floor left; the door elevation starts at the right-wall junction. Ceiling and underside plans look down from above, with the back wall at the top.
 - **Measurements:** Enter decimal or fractional inches (e.g. `82 1/2`), then press Done or leave the field. Invalid values do not change the model. Check **Areas by plane**, **What to remeasure** and the tape-check endpoints. Add access rectangles and measured stud centers before relying on seams. Reset the room from **Export**.
 - **Shopping:** Select a sheet size to recalculate every cut. Change the long-edge direction, transport limits, custom stock and spares. Choose one ceiling finish. Under **Framing**, turn off each wall already framed. Expand a lumber group to see which cuts share a stick.
+- **Shopping → Floor:** Enter the carton’s square feet per box and check the starting inventory of eight boxes. With 10% waste the original room needs 153.53 ft², so eight boxes at 19.20 ft² each are enough. The order rounds up to whole boxes before subtracting inventory. Enter width, length and planks per box to calculate coverage if the label has none. Label coverage takes priority. The default 7 × 48 inch staggered pattern is illustrative only and never used for purchases.
+- **Shopping → Prices:** Pick one flooring rate (box, square foot or plank). The planner converts that rate to a box price and uses only that rate. Enter the shelf price per sheet, tile or stick for each active size and type. Remaining cost excludes the boxes already owned. Project value includes those used, not surplus. A subtotal skips incomplete lines. Prices, inventory and measurements travel with the shared plan. Tax, labor and accessories are excluded.
 
 ## What the numbers mean
 
