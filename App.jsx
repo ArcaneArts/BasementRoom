@@ -11,6 +11,7 @@ import {Outline,Plan,vertices} from './Drawing.jsx'
 import {Measurements,Areas,Warn} from './Controls.jsx'
 import Shopping,{takeoff} from './Shopping.jsx'
 import {Report} from './Report.jsx'
+import {Edge,tick,useEdges,useNotices,useSwipeClose} from './Chrome.jsx'
 import logo from './mark.svg'
 
 const storage='boardplan.room.v1'
@@ -21,7 +22,7 @@ function restore() {
   try {
     const saved=localStorage.getItem(storage)
     if(saved) return current({...initial,...JSON.parse(saved)})
-  } catch {return {...current(initial),error:'Could not open the saved plan. Showing original measurements.'}}
+  } catch {return {...current(initial),error:'Could not open your plan. Showing original measurements.'}}
   return current(initial)
 }
 function saveFile(text,name,type) {
@@ -40,14 +41,14 @@ function SurfacePicker({face,data,change,includeFloor=false}) {
 function Flat({children,reset}) {
   const {camera,handlers,toolbar,set}=useCamera(false)
   useEffect(()=>{set(value=>({...value,zoom:1,panX:0,panY:0}))},[reset])
-  return <><div className="viewPort flat" {...handlers}><div style={{transform:`translate(${camera.panX}px,${camera.panY}px) scale(${camera.zoom})`}}>{children}</div></div><div className="stageFoot">{toolbar}</div></>
+  return <><div className="viewPort flat" {...handlers}><div style={{transform:`translate(${camera.panX}px,${camera.panY}px) scale(${camera.zoom})`}}><div className="drawing" key={reset}>{children}</div></div></div><div className="stageFoot">{toolbar}</div></>
 }
 class ModelBoundary extends React.Component {
   state={failed:false}
   static getDerivedStateFromError(){return {failed:true}}
   render(){
     if(!this.state.failed)return this.props.children
-    return <div className="unavailable"><p>The 3D view could not open. Measurements and cuts are still available.</p><button className="primary" onClick={()=>this.props.go('Drawings')}>Open drawings</button></div>
+    return <div className="unavailable"><p>3D view unavailable.</p><button className="primary" onClick={()=>this.props.go('Drawings')}>Open drawings</button></div>
   }
 }
 function Shapes({data,selection,select,face,piece,sheet,stock,toggleStock,viewSheet}) {
@@ -57,7 +58,7 @@ function Shapes({data,selection,select,face,piece,sheet,stock,toggleStock,viewSh
     {stock&&sheet?<label className="island dropdown">{sheet.id}<ChevronDown/><select aria-label="Source sheet" value={sheet.id} onChange={event=>viewSheet(event.target.value)}>{data.sheets.map(item=><option key={item.id} value={item.id}>{item.name} · {item.pieces.map(piece=>piece.id).join(' / ')}</option>)}</select></label>:<label className="island dropdown">{face.name}<ChevronDown/><select aria-label="Drawing surface" value={face.id} onChange={event=>select(event.target.value)}><option value="P">Floor plan</option>{[data.floor.face,...data.walls,data.ceiling,...data.soffit].map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
     </div>
     <Flat reset={stock?sheet?.id:face.id}>{stock&&sheet?<Outline face={sheet} stock selected={piece?.id} pick={part=>select(part.face,part.id,true)}/>:floor?<Plan model={data.model} pick={select}/>:<Outline face={face} selected={selection.part} pick={part=>select(face.id,part.id)} ghost={face.id==='C'?data.run.footprint:null}/>}</Flat>
-    <div className="drawingHint">{stock?'Hatching = scrap · tap a cut for placement':floor?'Back at top · door swing assumed':vinyl?layoutNote(data.floor):face.plan?'Top view · dashed area marks duct or access':'Inside face · origin at lower left'}</div>
+    <div className="drawingHint">{stock?'Hatching marks scrap':floor?'Back at top · assumed door swing':vinyl?layoutNote(data.floor):face.plan?'Dashed outline: duct or access':'Inside view · origin at lower left'}</div>
   </div>
 }
 function Stats({items}) {
@@ -66,7 +67,7 @@ function Stats({items}) {
 function PlankInfo({data,face,go,piece,tab,config}) {
   return <>
     <div className="row"><b>{piece?`Row ${piece.row}`:face.orientation}</b><button className="link" onClick={()=>go(tab==='Model'?'Drawings':'Model','V',piece?.id)}>{tab==='Model'?'Drawing':'3D view'}<ArrowRight/></button></div>
-    <small>{layoutNote(data.floor)} · ⅓ stagger</small>
+    <small>{inch(data.floor.width)} × {inch(data.floor.length)} planks · ⅓ stagger</small>
     {piece&&<><p>From back left: {inch(piece.left)} right, {inch(piece.top)} toward the front.</p>
       <details><summary>Plank coordinates</summary><small>Inches from back left, right and forward.</small><p className="mono">{vertices(piece.poly)}</p></details></>}
     <div className="floorResult"><strong>{data.floor.target.toFixed(2)} ft² with {config.floorWaste}% waste</strong>
@@ -76,41 +77,46 @@ function PlankInfo({data,face,go,piece,tab,config}) {
 function Inspector(props) {
   const {data,config,go,select,face,piece,sheet,stock,tab,expanded,setExpanded,mode,viewSheet}=props
   const floor=face.id==='P',vinyl=face.id==='V',framing=mode==='Framing' && tab==='Model'&&data.wood.frames[face.id]
-  const drawer=useRef(null),start=useRef(0)
+  const drawer=useRef(null),start=useRef(0),edges=useEdges(drawer)
+  const swipe=useSwipeClose(()=>setExpanded(false))
   useLayoutEffect(()=>{if(drawer.current)drawer.current.scrollTop=0},[face.id,piece?.id,stock,mode,tab])
   const list=stock?sheet?.pieces:face.pieces
   const entry=piece??face.box
-  return <aside className={'inspector'+(expanded?' expanded':'')}>
-    <button className="handle" aria-label={expanded?'Collapse details':'Expand details'} onClick={()=>setExpanded(!expanded)} onTouchStart={event=>start.current=event.touches[0].clientY} onTouchEnd={event=>{const diff=event.changedTouches[0].clientY-start.current;if(Math.abs(diff)>20)setExpanded(diff<0)}}><span/></button>
-    <div className="insScroll" ref={drawer}>
-      <div className="insTitle"><div><div className="eyebrow">{vinyl?`${piece?`Plank ${piece.id} · `:''}${data.floor.exact?'Plank layout':'Preview only'}`:piece?`Panel ${piece.id}`:stock?'Source stock':framing?'Framing':'Selected surface'}</div>
+  const label=vinyl?[piece&&`Plank ${piece.id}`,!data.floor.exact&&'Preview only'].filter(Boolean).join(' · '):piece?`Panel ${piece.id}`:framing?'Framing':''
+  const showGross=!piece&&Math.abs(face.gross-face.net)>.001
+  return <aside className={'inspector'+(expanded?' expanded':'')} {...(expanded?swipe:{})}>
+    <div className="insScroll" ref={edges} data-sheet-scroll>
+      <div className="insHead"><Edge/>
+      <button className="handle" aria-label={expanded?'Collapse details':'Expand details'} onClick={()=>setExpanded(!expanded)} onTouchStart={event=>start.current=event.touches[0].clientY} onTouchEnd={event=>{if(!expanded&&event.changedTouches[0].clientY<start.current-20){event.preventDefault();setExpanded(true)}}}><span/></button>
+      <div className="insTitle"><div>{label&&<div className="eyebrow">{label}</div>}
       <SurfacePicker face={face} data={data} includeFloor={tab==='Drawings'} change={id=>select(id)}/></div>
       {piece?<button className="icon soft" title="Clear panel" onClick={()=>select(face.id)}><X/></button>:vinyl?<button className="icon soft" title="Edit flooring" onClick={()=>go('Shopping','Flooring')}><ShoppingCart/></button>:<button className="icon soft" title="Edit measurements" onClick={()=>go('Measurements',face.id)}><Ruler/></button>}
       <button title={expanded?'Close details':'More details'} className="phone icon" onClick={()=>setExpanded(!expanded)}>{expanded?<ChevronDown/>:<ChevronUp/>}</button></div>
-      <Stats items={[["Width",inch(entry.width),feet(entry.width)],[face.plan||floor?'Depth':'Height',inch(entry.height),feet(entry.height)],[piece?'Cut area':'Net area',square(piece?.area??face.net),piece?piece.sheet:`${square(face.gross)} gross`]]}/>
-      {vinyl?<PlankInfo {...props}/>:floor?<><h3>Area by plane</h3><Areas data={data} go={go}/><p>A Back left · B Back right · C Right joint · D Front joint · E Front left. The arc is an assumed swing, not a measured handing.</p></>:framing?<><h3>{framing.existing?'Existing framing':'Planned framing'}</h3><p>{framing.existing?'Illustrative only. Not counted in lumber purchases.':`${framing.feet.toFixed(1)} linear feet · ${inch(config.spacing)} on center.`}</p>
-        <button className="link" onClick={()=>go('Shopping','Framing')}>Edit lumber assumptions <ArrowRight/></button>
+      </div><div className="insBody" key={`${tab}-${face.id}-${mode}-${stock}`}>
+      <Stats items={[["Width",inch(entry.width),feet(entry.width)],[face.plan||floor?'Depth':'Height',inch(entry.height),feet(entry.height)],[piece?'Cut area':showGross?'Net area':'Area',square(piece?.area??face.net),piece?piece.sheet:showGross?`${square(face.gross)} gross`:null]]}/>
+      {vinyl?<PlankInfo {...props}/>:floor?<><h3>Areas</h3><Areas data={data} go={go}/><p>A Back left · B Back right · C Right joint · D Front joint · E Front left. Confirm door swing.</p></>:framing?<><h3>{framing.existing?'Existing framing':'New framing'}</h3><p>{framing.existing?'Example only. No lumber to buy.':`${framing.feet.toFixed(1)} linear ft · ${inch(config.spacing)} on center`}</p>
+        <button className="link" onClick={()=>go('Shopping','Framing')}>Edit framing <ArrowRight/></button>
         {!!framing.cuts.length&&<details key={face.id}><summary>Framing cuts · {framing.cuts.length}</summary>{framing.cuts.map((part,index)=><div key={index} className="row"><span>{part.role} · {part.type}</span><b>{inch(part.length)}</b></div>)}</details>}</>:<>
       {face.reference&&<Warn>Reference only. <button className="link" onClick={()=>go('Shopping','Ceiling')}>Choose a ceiling</button></Warn>}
       {piece&&<><div className="row"><b>Installed position</b><button className="link" onClick={()=>go(tab==='Model'?'Drawings':'Model',face.id,piece.id)}>{tab==='Model'?'Drawing':'3D view'}<ArrowRight/></button></div>
-        <p>{inch(piece.left)} right, {inch(piece.top)} {face.up?'up from bottom left':'toward front from back left'}. {face.caption}.</p>
-        <div className="row">Exact bounds <b>{precision(piece)}</b></div>
-        <details><summary>Cut coordinates</summary><small>Inches, x and y on the installed face. {face.up?'Y goes up.':'Y goes toward front.'}</small><p className="mono">{vertices(piece.poly)}</p><small>On stock, from top left, y goes down.</small><p className="mono">{vertices(piece.cut)}</p></details></>}
+        <p>From {face.up?'lower':'back'} left: {inch(piece.left)} right, {inch(piece.top)} {face.up?'up':'toward the front'}.</p>
+        <details><summary>Cut coordinates</summary><div className="row">Bounds <b>{precision(piece)}</b></div><small>Installed · inches right and {face.up?'up':'forward'}</small><p className="mono">{vertices(piece.poly)}</p><small>Stock · inches right and down from top left</small><p className="mono">{vertices(piece.cut)}</p></details></>}
       <div className="row diagramTitle"><h3>{stock?'Installed layout':piece?sheet.name:'Panel layout'}</h3>
         {(sheet||tab==='Model')&&<button className="link" onClick={()=>go('Drawings',face.id,piece?.id,!stock&&(!!piece||tab==='Drawings'))}>{stock?'Elevation':piece||tab==='Drawings'?'Stock view':'Open drawing'} <Maximize2/></button>}</div>
       <div className="mini"><Outline face={piece&&!stock?sheet:face} stock={!!piece&&!stock} small selected={piece?.id} pick={part=>select(part.face,part.id,stock)}/></div>
-      {piece&&<><div className="row"><span>{format(sheet.key)} · {sheet.id}</span><b>{piece.rotate?'Rotate 90°':'As drawn'}</b></div><small>Stock offset: {inch(piece.cutBox.left)} right, {inch(piece.cutBox.top)} down. Hatching is unused material.</small></>}
-      {face.id==='D'&&<p>Looking from inside: {inch(data.model.jamb)} right-wall return, {inch(config.door)} × {inch(config.head)} frame, {inch(data.model.diagonal-config.door-data.model.jamb)} front return. Frame top to main ceiling: {inch(config.height-config.head)}.</p>}
+      {piece&&<><div className="row"><span>{format(sheet.key)} · {sheet.id}</span><b>{piece.rotate?'Rotate 90°':'As drawn'}</b></div><small>From sheet top left: {inch(piece.cutBox.left)} right, {inch(piece.cutBox.top)} down.</small></>}
+      {face.id==='D'&&<p>Frame {inch(config.door)} × {inch(config.head)} · {inch(config.height-config.head)} to ceiling<br/>Returns: {inch(data.model.jamb)} at right, {inch(data.model.diagonal-config.door-data.model.jamb)} at front.</p>}
       {face.access?.map((item,index)=><p key={index}>{item.label} · {inch(item.width)} × {inch(item.height)} excluded</p>)}
       {list?.length>0&&<details key={stock?sheet.id:face.id} className="pieceList"><summary>{stock?`Cuts on ${sheet.id}`:'Panel list'} · {list.length}</summary><small>{stock?`${square(sheet.box.width*sheet.box.height-sheet.used)} scrap`:face.orientation}</small>
         {list.map(part=><button key={part.id} aria-label={`Inspect ${part.id}`} className={'pieceRow'+(piece?.id===part.id?' selected':'')} onClick={()=>select(part.face,part.id,stock)}><span className="chip">{part.id}</span><b>{inch(part.width)} × {inch(part.height)}</b><small>{stock?wallName(part.face):part.sheet}</small><ChevronRight/></button>)}
       {sheet&&<button className="link stockLink" onClick={()=>go('Drawings',face.id,piece?.id??sheet.pieces.find(item=>item.face===face.id)?.id,true)}><SquareStack/>View source {sheet.id}<ArrowRight/></button>}
       </details>}
-      {!face.plan&&<p className="note">{face.unsupported?'Some seams miss the entered supports. Add backing or change stock.':face.supports?.length?'Check seam supports and opening edges on site.':'Stud positions unverified. Confirm supports before cutting.'}</p>}
+      {!face.plan&&<p className="note">{face.unsupported?'Some seams miss supports. Add backing or change sheet size.':face.supports?.length?'Check supports at seams and openings.':'Verify stud positions before cutting.'}</p>}
       {face.plan&&<Warn>{data.run.alerts.join(' ')}</Warn>}
       </>}
     </div>
-    <button className="estimate" onClick={()=>go('Shopping',vinyl?'Flooring':undefined)}><span className="basket"><ShoppingCart/></span><span><strong>{vinyl?'Flooring & prices':`${data.buy} drywall sheets`}</strong><small>{data.budget.lines.some(line=>line.price!=null)?`${costTitle(data.budget)} · ${money(data.budget.total)}`:vinyl?floorSummary(data.floor):`${format(config.stock)} · ${data.wood.buy} lumber sticks`}</small></span><ArrowRight/></button>
+    <div className="insFooter"><Edge bottom/><button className="estimate" onClick={()=>go('Shopping',vinyl?'Flooring':undefined)}><ShoppingCart/><span><strong>{vinyl?'Flooring & prices':`${data.buy} drywall sheets`}</strong><small>{data.budget.lines.some(line=>line.price!=null)?`${costTitle(data.budget)} · ${money(data.budget.total)}`:vinyl?floorSummary(data.floor):`${format(config.stock)} · ${data.wood.buy} boards`}</small></span><ArrowRight/></button></div>
+    </div>
   </aside>
 }
 
@@ -119,7 +125,9 @@ function App() {
   const [tab,setTab]=useState('Model'),[store,setStore]=useState()
   const [selection,setSelection]=useState({face:'B',part:null}),[stock,toggleStock]=useState(false)
   const [expanded,setExpanded]=useState(false),[mode,setMode]=useState('Cutaway'),[showDims,setDims]=useState(true)
-  const [dialog,show]=useState(null),[notice,notify]=useState(saved.error??''),[incoming,setIncoming]=useState(null)
+  const [dialog,show]=useState(null),[incoming,setIncoming]=useState(null)
+  const [notify,notices]=useNotices(saved.error)
+  const swipe=useSwipeClose(()=>show(null)),edges=useEdges()
   const [offlineReady,setOfflineReady]=useState(false)
   const modal=useRef(null)
   useEffect(()=>{
@@ -145,15 +153,27 @@ function App() {
     viewport?.addEventListener('resize',adjustForKeyboard)
     return ()=>viewport?.removeEventListener('resize',adjustForKeyboard)
   },[])
-  useEffect(()=>{document.documentElement.dataset.theme=config.theme},[config.theme])
-  useEffect(()=>{if(notice){const timer=setTimeout(()=>notify(''),5000);return()=>clearTimeout(timer)}},[notice])
-  useEffect(()=>{if(dialog)modal.current?.showModal();else modal.current?.close()},[dialog])
+  useLayoutEffect(()=>{
+    document.documentElement.dataset.theme=config.theme
+    const system=matchMedia('(prefers-color-scheme:dark)')
+    const sync=()=>{document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).backgroundColor}
+    sync()
+    system.addEventListener('change',sync)
+    return ()=>system.removeEventListener('change',sync)
+  },[config.theme])
+  useLayoutEffect(()=>{
+    if(dialog) {
+      modal.current.showModal()
+      modal.current.querySelector('.modalBody').scrollTop=0
+      modal.current.querySelector('h2').focus({preventScroll:true})
+    } else modal.current.close()
+  },[dialog])
   function importPlan(text) {
     try {
       const next=JSON.parse(text)
       const safe=Object.fromEntries(Object.keys(initial).map(key=>[key,next[key]??initial[key]]))
       setIncoming(current(safe));show('Import plan')
-    } catch(error) {notify('Invalid plan. '+error.message)}
+    } catch(error) {show(null);notify('Invalid plan. '+error.message)}
   }
   useEffect(()=>{
     function readHash(){if(location.hash.startsWith('#plan=')){
@@ -162,17 +182,18 @@ function App() {
     }}
     readHash();window.addEventListener('hashchange',readHash);return()=>window.removeEventListener('hashchange',readHash)
   },[])
+  function saveFields(updates,replace=false) {
+    const next=current(replace?updates:{...config,...updates})
+    notify(null,'validation')
+    try {localStorage.setItem(storage,JSON.stringify(next.config))}catch{notify('Could not save locally. Export your plan.')}
+    setSaved(next)
+    if(!Object.keys(updates).every(key=>['theme','spare','woodExtra','pack','checks','prices','floorUnit','boxArea','owned','planksPerBox','floorWaste','flooring'].includes(key))) {
+      setSelection({face:['P','V','C',...next.data.faces.map(item=>item.id)].includes(selection.face)?selection.face:'B',part:null});toggleStock(false)
+    }
+  }
   function edit(updates,replace=false) {
-    try {
-      const next=current(replace?updates:{...config,...updates})
-      notify('')
-      try {localStorage.setItem(storage,JSON.stringify(next.config))}catch{notify('Browser storage unavailable. Export this plan before leaving.')}
-      setSaved(next)
-      if(!Object.keys(updates).every(key=>['theme','spare','woodExtra','pack','checks','prices','floorUnit','boxArea','owned','planksPerBox','floorWaste','flooring'].includes(key))) {
-        setSelection({face:['P','V','C',...next.data.faces.map(item=>item.id)].includes(selection.face)?selection.face:'B',part:null});toggleStock(false)
-      }
-      return ''
-    } catch(error) {notify(error.message);return error.message}
+    try {saveFields(updates,replace);return true}
+    catch(error) {notify(error.message,'validation');return false}
   }
   function select(id,part=null,isStock=false) {
     setSelection({face:id,part});toggleStock(isStock)
@@ -183,6 +204,7 @@ function App() {
     }
   }
   function go(destination,id,part=null,isStock=false,view) {
+    notify(null,'validation')
     if(destination==='Shopping')setStore(id)
     else if(id) select(id,part??(isStock?data.faces.find(item=>item.id===id)?.pieces[0]?.id:null),isStock)
     if(destination==='Model') {
@@ -199,35 +221,35 @@ function App() {
   const sheet=data.sheets.find(item=>item.id===(piece??face.pieces?.[0])?.sheet)
   function viewSheet(id){const part=data.sheets.find(item=>item.id===id).pieces[0];select(part.face,part.id,true)}
   async function copy(text) {
-    try {await navigator.clipboard.writeText(text);notify('Copied to clipboard');show(null)}
+    try {await navigator.clipboard.writeText(text);tick(true);notify('Copied');show(null)}
     catch {setCopyText(text);show('Copy text')}
   }
   const [copyText,setCopyText]=useState('')
-  const shared={config,data,selection,go,select,edit,copy,stock:stock&&!!sheet,toggleStock,face,piece,sheet,viewSheet,tab,mode,setMode,expanded,setExpanded,showDims,setDims}
+  const shared={config,data,selection,go,select,edit,saveFields,copy,stock:stock&&!!sheet,toggleStock,face,piece,sheet,viewSheet,tab,mode,setMode,expanded,setExpanded,showDims,setDims}
   const Theme=themes[config.theme]
   const planLink=location.href.split('#')[0]+'#plan='+encodeURIComponent(JSON.stringify(config))
   return <><div className="app">
-    <header><div className="brand"><img src={logo} alt=""/><b>Boardplan</b><i/><span>Basement</span></div>
-      <nav>{tabs.map(([name,Icon])=><button key={name} aria-current={tab===name?'page':undefined} onClick={()=>go(name)}><Icon/>{name}</button>)}</nav>
-      <div className="actions"><button title={`Theme: ${config.theme}`} onClick={()=>edit({theme:{System:'Light',Light:'Dark',Dark:'System'}[config.theme]})}><Theme/></button><button className="primary" onClick={()=>show('Export & share')}><Share/>Export</button></div>
+    <header><Edge/><div className="brand"><img src={logo} alt=""/><b>Boardplan</b></div>
+      <nav><Edge bottom/>{tabs.map(([name,Icon])=><button key={name} aria-label={name} title={name} aria-current={tab===name?'page':undefined} onClick={()=>{tick();go(name)}}><Icon/><span>{name}</span></button>)}</nav>
+      <div className="actions"><button title={`Theme: ${config.theme}`} aria-label={`Theme: ${config.theme}`} onClick={()=>edit({theme:{System:'Light',Light:'Dark',Dark:'System'}[config.theme]})}><Theme/><span>{config.theme} theme</span></button><button className="export" aria-label="Export" title="Export" onClick={()=>show('Export & share')}><Share/><span>Export</span></button></div>
     </header>
     {['Model','Drawings'].includes(tab)?<div className={'studio'+(expanded?' raised':'')}>
       <section className="canvas dots">{tab==='Model'?<ModelBoundary go={go}><Scene {...shared} pick={(id,part)=>{select(id,part);if(part)setExpanded(true)}}/></ModelBoundary>:<Shapes {...shared}/>}</section>
       {expanded&&<button className="scrim" aria-label="Dismiss inspector" onClick={()=>setExpanded(false)}/>}
       <Inspector {...shared}/>
     </div>:tab==='Measurements'?<Measurements {...shared}/>:<Shopping {...shared} tab={store} setTab={setStore}/>}
-    <dialog ref={modal} onCancel={()=>show(null)} onClick={event=>{if(event.target===modal.current)show(null)}}><div className="modalBody"><div className="row"><h2>{dialog}</h2><button title="Close" onClick={()=>show(null)}><X/></button></div>
-      {dialog==='Export & share'?<><p>Edits stay on this device. Transfer a copy to your phone, or save the drawings before your trip.</p>
-        <small>{offlineReady?'App cached for offline use. Try reopening in airplane mode before leaving.':'Offline cache not confirmed. Save a PDF before leaving.'}</small>
-        <button onClick={()=>{show(null);setTimeout(()=>window.print(),130)}}><Printer/>Print drawings & buy list / Save PDF</button>
+    <dialog ref={modal} {...swipe} aria-labelledby="dialogTitle" onCancel={()=>show(null)} onClick={event=>{if(event.target===modal.current)show(null)}}><div className="modalBody" data-sheet-scroll ref={edges}><div className="dialogHead row"><Edge/><h2 tabIndex={-1} id="dialogTitle">{dialog}</h2><button title="Close" onClick={()=>show(null)}><X/></button></div>
+      <div className="modalContent cascade" key={dialog}>
+      {dialog==='Export & share'?<>
+        <button onClick={()=>{show(null);setTimeout(()=>window.print(),130)}}><Printer/>Print or save PDF</button>
         <button onClick={()=>copy(takeoff(data,config))}><Copy/>Copy shopping list</button>
         <button onClick={async()=>{if(navigator.share){try{await navigator.share({title:'Basement room',url:planLink});return}catch(error){if(error.name==='AbortError')return}}copy(planLink)}}><Link/>Share plan link</button>
         <button onClick={()=>saveFile(JSON.stringify(config,null,2),'basement-plan.json','application/json')}><Download/>Save plan file</button>
         <label className="file"><FileUp/>Open plan file<input type="file" accept="application/json,.json" onChange={async event=>{const file=event.target.files[0];if(file)importPlan(await file.text());event.target.value=''}}/></label>
-        <button className="danger" onClick={()=>show('Reset room?')}><RotateCcw/>Reset to original measurements</button>
-        <small>Anyone with your plan link can see measurements, inventory and prices. Saved changes never update the public defaults.</small></>:dialog==='Copy text'?<textarea aria-label="Copy text" readOnly onFocus={event=>event.target.select()} value={copyText}/>:<><p>{dialog==='Import plan'?`Open the ${square(incoming.data.model.floor)} plan with ${incoming.data.buy} sheets?`:'Restore all original measurements, inventory, prices and settings?'} This replaces the plan on this device.</p><button className="primary" onClick={()=>{edit(dialog==='Import plan'?incoming.config:initial,true);go('Model','B')}}>{dialog==='Import plan'?'Import':'Reset'}</button></>}
-    </div></dialog>
-    {notice&&<div className="toast" role="status" onClick={()=>notify('')}>{notice}</div>}
+        <button className="danger" onClick={()=>show('Reset room?')}><RotateCcw/>Reset room</button>
+        <small>{offlineReady?'Ready offline.':'Offline access unconfirmed. Save a PDF.'} Edits stay on this device. Plan links include measurements, inventory and prices.</small></>:dialog==='Copy text'?<textarea aria-label="Copy text" readOnly onFocus={event=>event.target.select()} value={copyText}/>:<><p>{dialog==='Import plan'?`Replace this device's plan with the ${square(incoming.data.model.floor)} plan for ${incoming.data.buy} sheets?`:'Restore the original measurements and settings? This clears your prices and resets inventory on this device.'}</p><button className="primary" onClick={()=>{if(edit(dialog==='Import plan'?incoming.config:initial,true)){tick(true);go('Model','B')}}}>{dialog==='Import plan'?'Import':'Reset'}</button></>}
+      </div></div></dialog>
+    {notices}
   </div><Report data={data} config={config}/></>
 }
 createRoot(document.getElementById('root')).render(<App/>)

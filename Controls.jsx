@@ -3,6 +3,7 @@ import {ChevronDown,TriangleAlert,ArrowRight,X,Plus} from 'lucide-react'
 import {initial,readInches,inch,num,square,feet,codes} from './room.js'
 import {Plan,Outline} from './Drawing.jsx'
 import {wallName} from './wood.js'
+import {Edge,tick,useEdges} from './Chrome.jsx'
 
 export function Select({label,value,options,onChange,disabled=false}) {
   return <label className="control"><span>{label}</span><span className="select"><select disabled={disabled} value={value} onChange={event=>onChange(event.target.value)}>{options.map(item=>Array.isArray(item)?<option value={item[0]} key={item[0]}>{item[1]}</option>:<option key={item}>{item}</option>)}</select><ChevronDown/></span></label>
@@ -16,14 +17,13 @@ export function Field({label,value,unit='in',onSave,optional=false,original,focu
     try {
       const raw=unit==='$'?draft.trim().replace(/^\$\s*/,''):draft.trim()
       if((draft.trim()||!optional)&&inputMode&&!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)) throw Error('Enter a nonnegative number.')
-      const result=onSave(text?draft:!draft.trim() && optional?null:readInches(raw))
-      if(result) throw Error(result)
+      onSave(text?draft:!draft.trim() && optional?null:readInches(raw))
       fail('')
     } catch(error) {fail(error.message)}
   }
   return <div className="field"><div className="control"><div>
     {link?<button className="textLink" onClick={link}>{label}<ArrowRight/></button>:<label>{label}</label>}
-    <small>{hint??(unit==='in'&&value!=null?`${inch(value)} · ${feet(value)}`:null)}{original!==undefined&&` · tape ${original}`}</small></div>
+    <small>{hint??(unit==='in'&&value!=null?feet(value):null)}{original!==undefined&&` · tape ${original}`}</small></div>
     <label className={'entry'+(text?' textEntry':'')}>{unit==='$'&&'$'}<input aria-label={label} value={draft} inputMode={inputMode} placeholder={placeholder??(optional?'Needed':'')} autoComplete="off" enterKeyHint="done" onFocus={event=>{event.target.select();focus?.()}} onChange={event=>setDraft(event.target.value)} onBlur={save} onKeyDown={event=>{if(event.key==='Enter') event.target.blur();if(event.key==='Escape'){setDraft(plain);fail('')}}}/>{unit!=='$'&&unit}</label>
   </div>{error&&<small role="alert">Not applied. {error} <button className="link" onClick={()=>{setDraft(plain);fail('')}}>Undo</button></small>}</div>
 }
@@ -33,11 +33,11 @@ export function Toggle({children,checked,onChange}) {
 export function Segments({value,options,change}) {
   return <div className="segments">{options.map(option=>{
     const [id,label]=Array.isArray(option)?option:[option,option]
-    return <button key={id} aria-pressed={value===id} onClick={()=>change(id)}>{label}</button>
+    return <button key={id} aria-pressed={value===id} onClick={()=>{tick();change(id)}}>{label}</button>
   })}</div>
 }
 export function Warn({children}) {return <div className="warn"><TriangleAlert/>{children}</div>}
-export function Access({config,edit,data}) {
+export function Access({config,edit,saveFields,data}) {
   const [face,setFace]=useState('B'),[error,fail]=useState('')
   function add(event) {
     event.preventDefault()
@@ -45,27 +45,27 @@ export function Access({config,edit,data}) {
     try {
       const item={face,label:form.get('label').trim()||'Access'}
       for(const key of ['left','top','width','height']) item[key]=readInches(form.get(key))
-      const message=edit({access:[...config.access,item]})
-      if(message) throw Error(message)
+      saveFields({access:[...config.access,item]})
       event.target.reset();fail('')
     } catch(error) {fail(error.message)}
   }
   const planFace=['C','U'].includes(face)
-  return <><p>Reserve rectangles for equipment, access doors and vents. Opening area is removed, but cutouts are not reused. Confirm electrical working space separately.</p>
+  return <><p>Cutouts count as scrap. Check electrical clearances separately.</p>
     {config.access.map((item,index)=><div className="row" key={index}><span>{item.label} · {item.face}<small>{inch(item.width)} × {inch(item.height)} at {inch(item.left)}, {inch(item.top)}{item.face==='U'&&!data.run.boxed?' · inactive':''}</small></span><button title="Remove opening" onClick={()=>edit({access:config.access.filter((item,pos)=>index!==pos)})}><X/></button></div>)}
     <Select label="Opening surface" value={face} options={[...data.walls,data.ceiling,...data.soffit.slice(0,1)].map(item=>[item.id,item.name])} onChange={setFace}/>
     <form onSubmit={add} className="insert"><input placeholder="Opening name" name="label" aria-label="Opening name" maxLength="60"/>
     <div className="pair">{['left','top','width','height'].map((key,index)=><input key={key} name={key} required aria-label={key} placeholder={['From left',planFace?'From back':'From floor','Width','Height'][index]+' (in)'}/>)}</div>
-    <small>{planFace?'Use plan coordinates from back left.':'Use the lower left of the interior elevation.'}</small>
+    <small>{planFace?'Measure from the back left corner.':'Measure from the lower left, facing the wall.'}</small>
     <button className="soft"><Plus/>Add opening</button>{error&&<small role="alert">{error}</small>}</form></>
 }
-export function DuctFields({config,edit,focus}) {
-  return <><p>Enter the outside box footprint. Start at one corner relative to back left. Length runs along the angle, width extends clockwise. At 0° length goes right and width goes toward the front.</p>
-    {[['beam','Beam underside'],['drop','Drop from beam'],['underside','Duct underside'],['buildUp','Finish below duct'],['runX','Start from left'],['runY','Start from back'],['angle','Run angle'],['runLength','Run length'],['runWidth','Box width']].map(([key,label])=><Field key={key} label={label} unit={key==='angle'?'°':'in'} optional={initial[key]===null} value={config[key]} focus={focus} onSave={value=>edit({[key]:value})} original={['drop','underside'].includes(key)?'≈'+inch(initial[key]):undefined}/>)}
-    <small>95″ minus 11½″ is 83½″ only if the beam and ceiling align. The tape puts the duct at about 82½″. Check both.</small></>
+export function DuctFields({config,saveFields,focus}) {
+  return <><p>Measure the outside of the box from the back left corner. At 0°, length runs right and width runs toward the front. Angles turn clockwise.</p>
+    {[['beam','Beam underside'],['drop','Drop from beam'],['underside','Duct underside'],['buildUp','Finish below duct'],['runX','Start from left'],['runY','Start from back'],['angle','Run angle'],['runLength','Run length'],['runWidth','Box width']].map(([key,label])=><Field key={key} label={label} unit={key==='angle'?'°':'in'} optional={initial[key]===null} value={config[key]} focus={focus} onSave={value=>saveFields({[key]:value})} original={['drop','underside'].includes(key)?'≈'+inch(initial[key]):undefined}/>)}
+    <small>Original readings: 95″ − 11½″ gives 83½″ only if the beam sits flush with the ceiling. The duct measured about 82½″.</small></>
 }
 
-export function Measurements({config,edit,data,go,selection,select}) {
+export function Measurements({config,edit,saveFields,data,go,selection,select}) {
+  const edges=useEdges()
   const [check,setCheck]=useState(null),[duct,setDuct]=useState(false)
   const {model}=data
   const focus=id=>{setCheck(null);select(id);setDuct(false)}
@@ -77,40 +77,40 @@ export function Measurements({config,edit,data,go,selection,select}) {
     else setDuct(false)
     section.scrollIntoView({block:'start'})
   }
-  const field=(key,label,id,extra={})=><Field key={key} label={label} value={config[key]} onSave={value=>edit({[key]:value})} original={inch(initial[key])} focus={()=>focus(id)} link={()=>go('Drawings',id)} {...extra}/>
+  const field=(key,label,id,extra={})=><Field key={key} label={label} value={config[key]} onSave={value=>saveFields({[key]:value})} original={config[key]!==initial[key]?inch(initial[key]):undefined} focus={()=>focus(id)} link={()=>go('Drawings',id)} {...extra}/>
   const delta=check!=null?model.checks[check]:null
-  return <div className="scroll"><main className="workspace measured">
-    <div className="sticky"><h1>Measurements</h1><div className="paperView dots">
+  return <div className="scroll" ref={edges}><main className="workspace measured">
+    <div className="sticky"><Edge/><h1>Measurements</h1><div className="paperView dots">
       {duct?<Outline face={data.faces.find(face=>face.id==='C')??{...data.ceiling,pieces:[{id:'C',poly:[model.points],...model.box}]}} ghost={data.run.footprint}/>:<Plan compact model={model} check={check} focus={selection.face} pick={focus}/>}
     </div>
     <div className="row"><strong>{duct?'Duct footprint':delta?delta.label:'Room perimeter'}</strong><b>{duct?(data.run.measured?'Measured':'Provisional'):inch(delta?.actual??model.perimeter)}</b></div>
-    {delta&&<small>Tape {inch(delta.observed)} · calculated {delta.actual.toFixed(2)}″ · difference {(delta.actual-delta.observed).toFixed(2)}″</small>}
-    <small className="desktop">A · Back left　 B · Back right　 C · Right joint<br/>D · Front joint　 E · Front left　 Arc shows assumed door swing.</small>
+    {delta&&<small>Tape {inch(delta.observed)} · model {delta.actual.toFixed(2)}″ · difference {(delta.actual-delta.observed).toFixed(2)}″</small>}
+    <small className="desktop">A Back left · B Back right · C Right joint<br/>D Front joint · E Front left · Assumed door swing</small>
     </div>
-    <section className="formPage"><div className="row fieldLinks"><button className="link" onClick={()=>jump('areas')}>Areas by plane <ArrowRight/></button><button className="link" onClick={()=>jump('verify')}>What to remeasure <ArrowRight/></button></div>
-      <p>Use inches, like 82.5 or 82 1/2. Edits save here. Tap a wall name to open its drawing.</p>
-      <h2>Room envelope</h2>
+    <section className="formPage cascade"><div className="row fieldLinks"><button className="link" onClick={()=>jump('areas')}>Areas <ArrowRight/></button><button className="link" onClick={()=>jump('verify')}>Remeasure <ArrowRight/></button></div>
+      <h2>Walls & height</h2>
+      <small>Inches, e.g. 82.5 or 82 1/2</small>
       {field('back','Back wall','B')}{field('left','Left wall','L')}{field('right','Right wall','R')}{field('front','Front wall','F')}{field('height','Ceiling height','B',{original:'≈95″'})}
-      <details><summary>Corner assumptions</summary><p>The three square corners are assumed. Adjust inside angles in degrees if measured.</p>{['leftAngle','rightAngle','frontAngle'].map((key,index)=>field(key,['Back left','Back right','Front left'][index],'P',{unit:'°',link:null,original:undefined}))}</details>
+      <details><summary>Corner angles</summary><p>Inside angles default to 90°.</p>{['leftAngle','rightAngle','frontAngle'].map((key,index)=>field(key,['Back left','Back right','Front left'][index],'P',{unit:'°',link:null,original:undefined}))}</details>
       <h2 id="entry">Angled entry</h2><div className="row">Calculated wall <b>{inch(model.diagonal)}</b></div>
-      <small>Original diagonal ≈51″. Frame and returns total 50½″. Calculated from the four straight walls, without stretching them.</small>
+      <small>Original tape: ≈51″ across, 50½″ adding the frame and returns.</small>
       {field('door','Outside frame width','D',{original:'≈35″'})}{field('head','Frame height','D',{original:'≈82½″'})}
       <Select label="Hold offset from" value={config.anchor} options={[["front","Front joint"],["right","Right joint"]]} onChange={anchor=>edit({anchor,offset:config.checks[anchor==='front'?1:2]})}/>
       {field('offset','Fixed return','D',{original:config.anchor==='front'?'≈6″':'≈9½″'})}
       <div className="row">Other return <b>{inch(model.diagonal-config.door-config.offset)}</b></div>
-      <h2>Tape checks</h2><p>Select a distance to see its endpoints. These readings do not force the corners to move. The 179″ door reading has no confirmed endpoint.</p>
-      {model.checks.map((item,index)=><Field key={index} label={item.label} value={item.observed} hint={`Model ${item.actual.toFixed(2)}″ · Δ ${(item.actual-item.observed).toFixed(2)}″`} original={(index===6?'':'≈')+inch(initial.checks[index])} link={()=>{setDuct(false);setCheck(index)}} focus={()=>{setDuct(false);setCheck(index)}} onSave={value=>edit({checks:config.checks.map((old,pos)=>pos===index?value:old)})}/>)}
-      <h2 id="verify">What to remeasure</h2>
+      <h2>Tape checks</h2><p>These checks don't change the room. Confirm where the 179″ reading starts on the door.</p>
+      {model.checks.map((item,index)=><Field key={index} label={item.label} value={item.observed} hint={`Model ${item.actual.toFixed(2)}″ · Δ ${(item.actual-item.observed).toFixed(2)}″`} original={(index===6?'':'≈')+inch(initial.checks[index])} link={()=>{setDuct(false);setCheck(index)}} focus={()=>{setDuct(false);setCheck(index)}} onSave={value=>saveFields({checks:config.checks.map((old,pos)=>pos===index?value:old)})}/>)}
+      <h2 id="verify">Remeasure</h2>
       {[
-        ['entry','Door wall','Corner to corner, both returns, rough opening and clearance above the trim.'],
-        ['duct','Beam & duct','Start and end from back left, direction, outside width, underside heights and finish thickness.'],
-        ['centers','Framing','Which walls already have framing, plus stud centers, joists and backing at seams.'],
-        ['equipment','Equipment & vents','Mark access panels and vent edges from the drawing origin. Check service clearances.']
+        ['entry','Door wall','Both returns, full diagonal, rough opening and clearance above trim.'],
+        ['duct','Beam & duct','Ends from back left, angle, width, underside heights and finish thickness.'],
+        ['centers','Framing','Existing walls, stud centers, joists and backing at seams.'],
+        ['equipment','Equipment & vents','Panel and vent edges, plus service clearances.']
       ].map(([target,label,help])=><button key={target} className="checkRow" onClick={()=>jump(target)}><span>{label}<small>{help}</small></span><ArrowRight/></button>)}
-      <details id="duct" onToggle={event=>setDuct(event.currentTarget.open)}><summary>Beam & duct</summary><DuctFields config={config} edit={edit} focus={()=>setDuct(true)}/></details>
-      <details id="equipment"><summary>Equipment & vent openings</summary><Access {...{config,edit,data}}/></details>
-      <details id="centers"><summary>Measured stud centers</summary><p>Inches from the left of each interior elevation, separated by commas. These override assumed board seam supports, not the new lumber estimate.</p>{codes.map(id=><Field key={id} text label={wallName(id)+' supports'} value={config.supports[id]?.join(', ')??''} optional unit="" focus={()=>focus(id)} onSave={text=>edit({supports:{...config.supports,[id]:text.trim()?text.split(',').map(readInches):[]}})}/>)}</details>
-      <h2 id="areas">Area by plane</h2><Areas data={data} go={go}/>
+      <details id="duct" onToggle={event=>setDuct(event.currentTarget.open)}><summary>Beam & duct</summary><DuctFields config={config} saveFields={saveFields} focus={()=>setDuct(true)}/></details>
+      <details id="equipment"><summary>Equipment & vent openings</summary><Access {...{config,edit,saveFields,data}}/></details>
+      <details id="centers"><summary>Measured stud centers</summary><p>List inches from the left as you face each wall, separated by commas. These positions affect seams, not lumber counts.</p>{codes.map(id=><Field key={id} text label={wallName(id)+' supports'} value={config.supports[id]?.join(', ')??''} optional unit="" focus={()=>focus(id)} onSave={text=>saveFields({supports:{...config.supports,[id]:text.trim()?text.split(',').map(readInches):[]}})}/>)}</details>
+      <h2 id="areas">Areas</h2><Areas data={data} go={go}/>
     </section>
   </main></div>
 }

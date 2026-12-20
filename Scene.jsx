@@ -144,7 +144,7 @@ function Boards({face,view,selection,pick,labels,roof=false,isolated=false}) {
     const anchor=show&&piece.area<piece.width*piece.height-.00001?labelPoint(piece.poly.map(ring=>ring.map(map)),font*3.3,font*1.84):center(points)
     return <g key={piece.id} className="modelPart" role="button" aria-label={`${face.name}, ${piece.id}`} onClick={()=>pick(face.id,piece.id)}>
       <path d={pathOf([piece.poly],map)} strokeLinejoin="round" fillRule="evenodd" stroke={chosen?'#1549cc':single?'#467bdf':'#8e9cab'} strokeWidth={chosen?2.3:single?1.35:1} fill={chosen?'url(#select)':single?'url(#blueprint)':fill}/>
-      {show&&anchor&&<g transform={`translate(${anchor})`} className="tag" pointerEvents="none"><rect x={-font*1.65} y={-font*.92} width={font*3.3} height={font*1.84} rx="5" fill={chosen?'#1041be':active?'#edf5ff':'#ffffff'} opacity={active?.97:.86}/><text fontSize={font} y=".34em" textAnchor="middle" fill={chosen?'white':active?'#144cbf':'#485b70'}>{piece.id}</text></g>}
+      {show&&anchor&&<g transform={`translate(${anchor})`} className="tag" pointerEvents="none"><text fontSize={font+1} y=".34em" textAnchor="middle" fill={chosen?'white':active?'#103e9e':'#344457'}>{piece.id}</text></g>}
     </g>
   })}
   {face.access.map((item,index)=><path key={index} d={pathOf([item.shape],map)} className="ghost"/>)}
@@ -211,7 +211,7 @@ export default function Scene({data,config,selection,pick,mode,setMode,showDims,
       <div className="island switches"><button aria-pressed={showDims} title="Dimensions" onClick={()=>setDims(!showDims)}><Ruler/></button>{flooring?<button className="link" onClick={()=>go('Shopping','Flooring')}>Box details</button>:<><button title="Panel labels" aria-pressed={labels} onClick={()=>setLabels(!labels)}><Layers/></button><button title="Duct outline" aria-pressed={duct} onClick={()=>setDuct(!duct)}><Columns3/></button></>}</div>
     </div>
     <div className="viewPort" ref={ref} {...handlers}>
-      <svg className="scene" width="100%" height="100%" aria-label="Orbiting room cutaway" role="img">
+      <svg key={mode} className="scene" width="100%" height="100%" aria-label="Orbiting room cutaway" role="img">
         <defs>
           {Object.entries({concrete:['#c8cdd3','#f3f1eb'],shade:['#bcc8d6','#dce4ec'],lit:['#f9fafc','#d8dfe6'],roof:['#fdfdfd','#dee4ee'],blueprint:['#dfedff','#a0c6ff'],select:['#8bbdff','#4588ef']}).map(([key,pair])=><linearGradient key={key} id={key} x2=".25" y2="1"><stop stopColor={pair[0]}/><stop offset="1" stopColor={pair[1]}/></linearGradient>)}
           <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation={small?4:10}/></filter>
@@ -238,6 +238,6 @@ export default function Scene({data,config,selection,pick,mode,setMode,showDims,
       </svg>
     </div>
     <div className="stageFoot"><div className="compass"><svg viewBox="-25 -25 50 50"><g transform={`rotate(${camera.yaw})`}><path d="M0 -17L7 11L0 6L-7 11Z" fill="var(--blue)"/><path d="M0 -17V6L-7 11Z" fill="var(--ink)"/></g></svg>Back</div>{toolbar}<button title="Isolate selection" className="island isolate" onClick={()=>chooseMode(isolated||flooring?'Cutaway':'Isolate')}><Focus/> {isolated||flooring?'All walls':'Isolate'}</button></div>
-    {!flooring&&((roof&&!ceiling)||(duct&&!run.measured))&&<div className="floatingNote">{roof&&!ceiling?'Reference only · add a ceiling in Shopping':'Provisional duct · measure in the room'}</div>}
+    {!flooring&&((roof&&!ceiling)||(duct&&!run.measured))&&<div className="floatingNote">{roof&&!ceiling?'Ceiling not in buy list':'Duct position unverified'}</div>}
   </div>
 }

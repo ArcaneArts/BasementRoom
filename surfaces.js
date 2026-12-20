@@ -43,17 +43,17 @@ function duct(model,config) {
   if(bottom<=0||bottom>=config.height) throw Error('The duct finish must be above the floor and below the ceiling.')
   if(dropped&&config.level>=config.height) throw Error('Choose a finish level below the main ceiling.')
   const alerts=[]
-  if(!measured) alerts.push('Duct position and size unknown. Dashed outline is illustrative.')
-  if(config.buildUp===null) alerts.push('Measure the finish below the duct. No build-up included yet.')
+  if(!measured) alerts.push('Dashed duct outline is approximate. Check size and position.')
+  if(config.buildUp===null) alerts.push('Add finish thickness below the duct.')
   if(config.beam!==null && Math.abs(config.beam-config.drop-config.underside)>.125) alerts.push(`Beam minus drop gives ${inch(config.beam-config.drop)}, not ${inch(config.underside)}. Using the duct underside reading.`)
-  if(!ready && config.plane==='boxed' && config.mode!=='walls') alerts.push('Box excluded until all duct measurements are entered. Showing full-height reference quantities.')
-  if(config.mode!=='walls'&&!boxed&&!dropped) alerts.push('Full ceiling reference only. The duct intersects this plane.')
+  if(!ready && config.plane==='boxed' && config.mode!=='walls') alerts.push('Missing duct measurements. Counts exclude the box.')
+  if(config.mode!=='walls'&&!boxed&&!dropped) alerts.push('The full-height ceiling intersects the duct.')
   if(dropped) {
     const gap=bottom-config.level
     alerts.push(`Duct clearance ${inch(gap)}. ${gap<=0?'Finish conflicts with duct.':'Verify clearance for the entire suspension or framing system.'}`)
   }
   const doorGap=(dropped?config.level:bottom)-config.head
-  alerts.push(`At the entry: ${inch(doorGap)} ${dropped?'ceiling':'duct'} clearance above frame${doorGap<=0?'. Check interference before cutting.':'. Confirm the run and trim.'}`)
+  alerts.push(`${inch(doorGap)} ${dropped?'ceiling':'duct'} clearance above the door frame. ${doorGap<=0?'Check for interference before cutting.':'Confirm the run and trim.'}`)
   return {footprint,measured,boxed,dropped,bottom,ready,alerts}
 }
 
