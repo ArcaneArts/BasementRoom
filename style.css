@@ -115,9 +115,9 @@ summary:after{content:'';width:7px;height:7px;flex-shrink:0;border:solid current
 .compare>button strong{font-size:16px}.compare+small{margin:8px 0 18px}.batch{margin:20px 0}.batch .row{min-height:34px}.batch>small{margin-top:10px}
 .insert{display:grid;gap:10px;margin-top:12px}.insert input,textarea{width:100%;min-width:0;border-radius:var(--radius);border:none;background:var(--soft);padding:12px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.insert .pair{grid-template-columns:1fr}.tileChoice{flex-direction:column;min-height:78px}
 .checkRow{display:flex;width:100%;text-align:left;justify-content:space-between;padding:10px 0;gap:16px}.checkRow svg{color:var(--sub)}.checkRow small{margin-top:3px}.fieldLinks{gap:4px}.fieldLinks button{font-size:14px}
-.floorResult{display:grid;gap:5px;margin:16px 0 12px;padding:16px 18px;background:var(--soft);border-radius:var(--radius);line-height:1.45}
-.floorResult strong{font-size:22px;letter-spacing:-.04em}.floorResult .row{min-height:28px;flex-wrap:wrap;gap:4px}
-.floorPreview{width:100%;height:210px}.floorPrice{margin-top:8px}.floorPrice>.row{margin-top:8px}.store .formPage :is(button,input,summary,select){scroll-margin-top:64px}
+.priceResult{display:grid;gap:5px;margin:16px 0 12px;padding:16px 18px;background:var(--soft);border-radius:var(--radius);line-height:1.45}
+.priceResult strong{font-size:22px;letter-spacing:-.04em}.priceResult .row{min-height:28px;flex-wrap:wrap;gap:4px}
+.store .formPage :is(button,input,summary,select){scroll-margin-top:64px}
 dialog{padding:0;border:none;border-radius:22px;max-width:min(430px,94vw);width:100%;max-height:94dvh;overflow:hidden;background:var(--paper);color:var(--ink);box-shadow:0 14px 80px #0002}
 dialog::backdrop{background:#10121852}.modalBody{max-height:90dvh;overflow:auto;overscroll-behavior:contain;scroll-padding-top:80px}
 .dialogHead{padding:16px 16px 8px 26px}.dialogHead h2{outline:none}.modalContent{padding:0 14px 20px}.modalContent>button,.file{width:100%;justify-content:flex-start;min-height:50px;position:relative;gap:14px}
@@ -201,7 +201,7 @@ button:not(:disabled):active,nav button[aria-current]:not(:disabled):active{back
   dialog{margin:auto 0 0;max-width:100%;border-radius:22px 22px 0 0}.modalContent{padding:0 12px calc(20px + env(safe-area-inset-bottom))}
   .dialogHead{padding:18px 12px 6px 24px}.dialogHead:before{content:'';position:absolute;top:10px;left:calc(50% - 20px);width:40px;height:4px;border-radius:4px;background:var(--dot)}
   dialog,.expanded{translate:0 var(--pull,0px)}.pieceRow{gap:8px}.insScroll .link,.formPage .link,.textLink{min-height:44px}
-  .segments button{font-size:13px}.shopTabs .segments button{padding:0 2px}.floorResult{padding:14px}.floorResult>div{font-size:14px}
+  .segments button{font-size:13px}.shopTabs .segments button{padding:0 2px}.priceResult{padding:14px}.priceResult>div{font-size:14px}
 }
 @media(max-width:820px) and (hover:hover){nav button[aria-current]:not(:disabled):hover{background:var(--soft)}nav button[aria-current]:not(:disabled):active{background:var(--press)}}
 @media(max-width:365px){
@@ -210,7 +210,7 @@ button:not(:disabled):active,nav button[aria-current]:not(:disabled):active{back
   .stats{margin-top:2px}.stats strong{font-size:17px}.stats small,.stats small:first-child{font-size:11px}.eyebrow{font-size:11px}
   .island button{padding:0 7px;min-width:40px;font-size:12px}.island.dropdown{font-size:12px;gap:3px;padding:0 6px}.stageHead{left:7px;right:7px}
   .surfacePicker h2{font-size:21px}.entry input{width:62px}.compare>div,.compare>button,.compare small{font-size:11px}.shopTabs .segments button{font-size:12px}
-  .fieldLinks button{font-size:13px}.fieldLinks svg{display:none}.buyShortcut span{font-size:12px}.floorResult{padding:12px}.budgetLink{font-size:14px}
+  .fieldLinks button{font-size:13px}.fieldLinks svg{display:none}.buyShortcut span{font-size:12px}.priceResult{padding:12px}.budgetLink{font-size:14px}
 }
 @media(max-height:630px) and (orientation:portrait){.viewPort.flat{inset:56px 2% 56px}.drawingHint{display:none}}
 @media(max-height:530px){.measured .sticky{max-height:none;position:static}.measured .formPage :is(button,input,summary,select,[id]){scroll-margin-top:10px}}

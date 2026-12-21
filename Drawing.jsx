@@ -57,14 +57,27 @@ export function Plan({model,focus,check,pick,compact=false}) {
   </svg>
 }
 
-const oak=['#ba8965','#c19372','#ac7c5b','#c89e7a','#af8264','#bf9170','#b38360','#ceaa88','#ba906e','#b5805a','#c29772']
+const browns=['#684b3b','#735343','#614537','#785949','#604536','#725446','#694e3e','#80614e','#674b3d','#5a4033','#775745']
 export function Planks({face,project,selected,pick}) {
-  return <g className="planks" strokeLinejoin="round">{face.pieces.map((piece,index)=>{
+  const grain=useId()
+  const origin=project(face.world([0,0]))
+  const delta=point=>project(face.world(point)).map((coord,axis)=>coord-origin[axis])
+  const matrix=[...delta([1,0]),...delta([0,1]),...origin]
+  return <>
+    <defs><pattern id={grain} width="76" height="23" patternUnits="userSpaceOnUse" patternTransform={`matrix(${matrix.join(' ')})`}>
+      <path fill="none" stroke="#fbd6a8" strokeWidth=".32" opacity=".24" d="M0 2C16 2 27 1 41 2S67 2 76 2M6 4Q21 3 29 4T56 4M18 6C30 7 30 4 39 5S52 7 64 6M0 13C30 13 31 10 56 12L76 13M3 16Q32 15 48 16M28 20Q49 20 55 19T75 20"/>
+      <path fill="none" stroke="#281408" strokeWidth=".38" opacity=".32" d="M0 9C27 9 31 6 37 6S48 10 76 9M24 9Q37 5 48 9Q32 8 24 9M4 10Q20 11 31 10T72 11M0 18C11 18 17 16 37 18S65 18 76 18M12 22Q22 21 35 22M49 15L73 16"/>
+    </pattern></defs>
+    <g className="planks" strokeLinejoin="round">{face.pieces.map((piece,index)=>{
     const active=piece.id===selected
     return <path key={piece.id} className={(pick?'clickable ':'')+(active?'chosen':'')} role={pick?'button':undefined} aria-label={pick?`Plank ${piece.id}`:undefined}
-      onClick={pick?()=>pick(piece):undefined} d={pathOf([piece.poly],project)} fill={active?'#538bfa':oak[(index*7+piece.row*3)%oak.length]}
-      stroke={active?'#124ccc':'#78533d'} strokeWidth={active?2:.58} vectorEffect="non-scaling-stroke"/>
-  })}</g>
+      onClick={pick?()=>pick(piece):undefined} d={pathOf([piece.poly],project)} fill={active?'#538bfa':browns[(index*7+piece.row*3)%browns.length]}
+      stroke={active?'#124ccc':'#301f17'} strokeWidth={active?2:.75} vectorEffect="non-scaling-stroke"/>
+    })}</g>
+    <g pointerEvents="none"><path d={pathOf(face.shape,project)} fill={`url(#${grain})`}/>
+      <path d={line(...face.threshold.map(project))} stroke="#d4a359" strokeWidth="3" vectorEffect="non-scaling-stroke"/>
+    </g>
+  </>
 }
 
 export function Outline({face,selected,pick,small=false,stock=false,ghost=null}) {

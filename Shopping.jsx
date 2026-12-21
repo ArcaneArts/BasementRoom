@@ -5,24 +5,21 @@ import {available,formats,format,dims,group,describe} from './layout.js'
 import {estimate} from './surfaces.js'
 import {wallName,woodLabel} from './wood.js'
 import {Areas,Field,Select,Segments,Toggle,Warn,DuctFields} from './Controls.jsx'
-import {Flooring,Prices} from './Flooring.jsx'
 import {Edge,useEdges} from './Chrome.jsx'
-import {floorOrder,costSummary,costTitle,money,priceLine} from './materials.js'
+import {costSummary,costTitle,money,priceLine} from './materials.js'
 
 export function takeoff(data,config) {
   return ['Basement room',`${square(data.model.floor)} floor · ${inch(config.height)} high`,
-    ...(config.flooring?[`Vinyl flooring: ${floorOrder(data.floor,config)}`]:[]),
     ...data.groups.map(batch=>`${groupTitle(batch)}: ${describe(batch)}`),`Wall framing: ${data.wood.feet.toFixed(1)} linear feet`,...data.wood.stock.map(woodLabel),`Already framed: ${config.existing.map(wallName).join(', ')||'None'}`,
     ...data.budget.lines.map(priceLine),costSummary(data.budget),
     'Verify supports, door, duct, electrical and vent access before buying.',...data.run.alerts,...data.wood.warnings].join('\n')
 }
 export const groupTitle=batch=>({S:'Wall drywall',C:'Ceiling drywall',T:'Ceiling tiles',J:'Soffit drywall'})[batch.prefix]
 function Buy({data,config,go,copy,setTab}) {
-  const {floor,budget}=data
+  const {budget}=data
   const priced=budget.lines.some(line=>line.price!=null)
   return <div className="buy cascade"><div className="row"><h1>Buy list</h1><button className="link" onClick={()=>copy(takeoff(data,config))}><Clipboard/>Copy</button></div>
     <button className="budgetLink" onClick={()=>setTab('Prices')}><span>{priced?`${costTitle(budget)} · ${money(budget.total)}`:`${data.buy} drywall sheets · ${data.wood.buy} boards`}{priced&&<small>Before tax{budget.missing?` · ${budget.missing} incomplete`:''}</small>}</span><span>{priced?'Edit':'Add'} prices <ChevronRight/></span></button>
-    {config.flooring&&<button className="buyRow" onClick={()=>setTab('Flooring')}><strong>{floor.buy??'?'}</strong><span>Vinyl flooring · boxes<small>{floor.owned} on hand · {floor.required==null?'add ft² per box':`${floor.required} needed`}</small></span><ChevronRight/></button>}
     {data.groups.map(batch=><button className="buyRow" key={batch.prefix} onClick={()=>go('Drawings',batch.faces[0].id,null,true)}><strong>{batch.buy}</strong><span>{groupTitle(batch)}<small>{format(batch.key)} · {batch.count} used + {batch.extra} spare{batch.packSize>1?` · ${batch.buy/batch.packSize} packs`:''}</small></span><ChevronRight/></button>)}
     {data.wood.stock.map(batch=><button className="buyRow" key={woodLabel(batch)} onClick={()=>setTab('Framing')}><strong>{batch.buy}</strong><span>{batch.type} · {feet(batch.length)}<small>{batch.boards.length} used + {batch.extra} spare</small></span><ChevronRight/></button>)}
     {priced&&<small>{data.buy} drywall sheets · {data.wood.buy} boards</small>}
@@ -107,17 +104,35 @@ function Wood({data,config,edit,saveFields,go}) {
     <button className="link" onClick={()=>go('Model','B',null,false,'Framing')}>See framing in 3D <ArrowRight/></button>
     <details><summary>Framing assumptions</summary><p>Full-height walls, 1½″ plates and a stud at each end. Bottom plates stop at the door. The frame approximates the rough opening for king and jack studs, a header and short studs.</p><p>No corner laps, backing, joists, ceiling or soffit framing, hardware or fasteners. Verify the opening, supports and structural sizes on site.</p></details></>
 }
+function Prices({config,saveFields,data:{budget}}) {
+  function save(key,value) {
+    const prices={...config.prices}
+    if(value==null) delete prices[key]
+    else prices[key]=value
+    saveFields({prices})
+  }
+  return <>
+    <div className="priceResult" aria-live="polite">
+      <div className="row"><b>{costTitle(budget)}</b><strong>{money(budget.total)}</strong></div>
+      <small>{budget.missing?`${budget.missing} ${budget.missing===1?'item needs':'items need'} a price. `:''}Before tax, labor and accessories.</small>
+    </div>
+    {budget.lines.map(line=><Field key={line.key} label={line.label} value={line.price} inputMode="decimal" unit="$" optional placeholder="Price" onSave={value=>save(line.key,value)}
+      hint={`${line.quantity} ${line.unit}${line.quantity===1?'':'s'}${line.cost!=null?` · ${money(line.cost)}`:''}`}/>)}
+    <small>Unit prices save by size and type.</small>
+  </>
+}
+
 export default function Shopping(props) {
   const {tab='Drywall',setTab,data}=props
-  const Component={Drywall,Ceiling,Framing:Wood,Flooring,Prices}[tab]
+  const Component={Drywall,Ceiling,Framing:Wood,Prices}[tab]
   const tile=data.groups.find(batch=>batch.tile)
   const options=useRef(null),edges=useEdges()
   const scrollToForm=()=>{if(window.matchMedia('(max-width:820px)').matches)options.current.scrollIntoView();else options.current.closest('.scroll').scrollTo(0,0)}
   useLayoutEffect(()=>{if(props.tab)scrollToForm()},[props.tab])
   const switchTo=next=>{setTab(next);if(tab===next)scrollToForm()}
-  const summary=tab==='Prices'?`${costTitle(data.budget)} · ${money(data.budget.total)}`:tab==='Flooring'?`${data.floor.target.toFixed(2)} ft² with waste`:`${data.buy} sheets${tile?` · ${tile.buy} tiles`:''} · ${data.wood.buy} boards`
+  const summary=tab==='Prices'?`${costTitle(data.budget)} · ${money(data.budget.total)}`:`${data.buy} sheets${tile?` · ${tile.buy} tiles`:''} · ${data.wood.buy} boards`
   return <div className="scroll" ref={edges}><main className="workspace store"><div className="sticky"><Buy {...props} setTab={switchTo}/></div><section className="formPage cascade" ref={options}><div className="shopTabs"><Edge/>
-    <Segments value={tab} options={['Drywall','Ceiling','Framing',['Flooring','Floor'],'Prices']} change={switchTo}/>
+    <Segments value={tab} options={['Drywall','Ceiling','Framing','Prices']} change={switchTo}/>
     <button className="phone buyShortcut" onClick={event=>event.currentTarget.closest('.scroll').scrollTo(0,0)}><span aria-live="polite">{summary}</span><span>Buy list <ArrowUp/></span></button>
-  </div><Component {...props} switchTo={switchTo}/></section></main></div>
+  </div><Component {...props}/></section></main></div>
 }

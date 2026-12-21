@@ -116,5 +116,5 @@ export function Measurements({config,edit,saveFields,data,go,selection,select}) 
 }
 export function Areas({data,go}) {
   const list=[...data.walls,data.ceiling,...data.soffit,data.floor.face]
-  return <div className="areaList"><div><small>Surface</small><small>Gross</small><small>Net</small></div>{list.map(face=><div key={face.id}><button className="textLink" onClick={()=>go('Drawings',face.id)}>{face.name}</button><span>{square(face.gross)}</span><span>{square(face.net)}</span></div>)}<small>Net excludes openings and hidden faces. Ceiling is {data.groups.length>1?'included':'not in this order'}.</small></div>
+  return <div className="areaList"><div><small>Surface</small><small>Gross</small><small>Net</small></div>{list.map(face=><div key={face.id}><button className="textLink" onClick={()=>go('Drawings',face.id)}>{face.name}</button><span>{square(face.gross)}</span><span>{square(face.net)}</span></div>)}<small>Net excludes openings, hidden faces and the floor gap. Ceiling is {data.groups.length>1?'included':'not in this order'}.</small></div>
 }

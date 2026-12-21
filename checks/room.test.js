@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {area,bounds,clip,exclude,initial,readInches,rect,room} from '../room.js'
 import {formats,group} from '../layout.js'
 import {plan} from '../surfaces.js'
+import {oak} from '../floor.js'
 
 const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-5,`${actual} differs from ${expected}`)
 const make=changes=>plan({...initial,...changes})
@@ -24,43 +25,60 @@ test('field geometry and working dimensions remain distinct',()=>{
   assert.throws(()=>make({door:47}),/exceed/)
 })
 
-test('flooring preview clips every row and never guesses box coverage',()=>{
-  const base=make({})
-  assert.equal(base.floor.buy,null)
-  assert.equal(base.floor.threshold,19.20)
-  assert.equal(base.floor.required,null)
-  for(const floorAcross of [true,false]) {
-    const {floor,model}=make({floorAcross,rightAngle:88,plankWidth:7.25,plankLength:48})
-    inside([[model.points]],floor.face.pieces.map(part=>part.poly))
-    assert.equal(floor.buy,null)
+test('Cody Falls Oak follows the door and covers the inset floor once',()=>{
+  assert.deepEqual([oak.name,oak.width,oak.length,oak.perBox,oak.boxArea],['Cody Falls Oak',7.13,46.5,8,18.39])
+  for(const rightAngle of [90,88,92]) {
+    const {floor,model}=make({rightAngle,flooring:false,plankWidth:6,plankLength:48,floorAcross:true})
+    const {face}=floor
+    const [right,front]=model.points.slice(2,4)
+    close(floor.angle,Math.atan2(front[1]-right[1],right[0]-front[0])*180/Math.PI)
+    close(face.gross,model.floor)
+    for(const {start,end,width} of model.walls) {
+      const gaps=face.shape[0][0].map(([horiz,vert])=>((end[0]-start[0])*(vert-start[1])-(end[1]-start[1])*(horiz-start[0]))/width)
+      close(Math.min(...gaps),.375)
+    }
+    inside(face.shape,face.pieces.map(part=>part.poly))
+    for(const piece of face.pieces) {
+      assert.ok(piece.area>0 && piece.width<=46.5+1e-6 && piece.height<=7.13+1e-6)
+      close(area([piece.cut]),piece.area)
+      for(const [index,[run,depth]] of piece.cut[0].entries()) {
+        const point=piece.poly[0][index]
+        close(point[0],front[0]+((right[0]-front[0])*(piece.left+run)+(right[1]-front[1])*(piece.top+depth))/model.diagonal)
+        close(point[1],front[1]+((right[1]-front[1])*(piece.left+run)-(right[0]-front[0])*(piece.top+depth))/model.diagonal)
+      }
+    }
   }
-  assert.equal(make({boxArea:19.19}).floor.buy,1)
-  assert.equal(make({boxArea:19.2}).floor.buy,0)
-  assert.equal(make({boxArea:20,owned:0}).floor.buy,8)
-  assert.equal(make({boxArea:20,owned:10}).floor.buy,0)
-  assert.equal(make({boxArea:20,floorWaste:0}).floor.required,7)
-  assert.equal(make({plankWidth:6,plankLength:48,planksPerBox:8}).floor.coverage,16)
-  assert.throws(()=>make({owned:1.2}),/whole/)
-  assert.throws(()=>make({boxArea:0}),/boxArea/)
 })
 
-test('costs follow live stock, price basis and whole box purchases',()=>{
+test('the original room has a continuous threshold and staggered rows',()=>{
+  const {floor}=make({}),{pieces}=floor.face
+  close(floor.angle,36.86989765)
+  assert.equal(floor.rows,26)
+  assert.equal(floor.checkCuts,false)
+  close(pieces[0].height,4)
+  close(pieces[0].width,46.5)
+  assert.ok(pieces[0].left+pieces[0].width>initial.door+initial.offset)
+  assert.ok(pieces.find(piece=>piece.row===2).width<=oak.length/2)
+  assert.ok(pieces.every(piece=>piece.width>=8-1e-6))
+  let prior=[]
+  for(let row=1;row<=floor.rows;row++) {
+    const joints=pieces.filter(piece=>piece.row===row).slice(1).map(piece=>piece.left)
+    assert.ok(joints.every(joint=>prior.every(other=>Math.abs(joint-other)>=8-1e-6)))
+    prior=joints
+  }
+  assert.deepEqual(make({}).floor.face.pieces,pieces)
+})
+
+test('costs follow live stock and exclude legacy floor prices',()=>{
   const prices={'floor:box':42.99,'floor:area':2.5,'floor:plank':3,'board:48x96':12.5,'wood:2×4:96':4,'wood:2×4 treated:96':6}
   const setup={prices,boxArea:16,planksPerBox:8}
-  const {budget,floor}=make(setup)
-  assert.equal(floor.required,10)
-  assert.equal(floor.buy,2)
-  assert.equal(budget.total,468.98)
-  assert.equal(budget.project,812.9)
+  const {budget}=make(setup)
+  assert.equal(budget.total,383)
+  assert.ok(budget.lines.every(line=>!line.key.startsWith('floor')))
   assert.equal(budget.missing,0)
-  assert.equal(make({...setup,floorUnit:'area'}).budget.total,463)
-  assert.equal(make({...setup,floorUnit:'plank'}).budget.total,431)
-  assert.equal(make({...setup,owned:20}).budget.total,383)
   assert.equal(make({...setup,stock:'48x120'}).budget.missing,1)
   assert.equal(make({...setup,mode:'tile'}).budget.missing,1)
-  assert.equal(make({...setup,mode:'drywall'}).budget.total,556.48)
-  assert.equal(make({...setup,flooring:false}).budget.total,383)
-  assert.equal(make({prices}).budget.missing,1)
+  assert.equal(make({...setup,mode:'drywall'}).budget.total,470.50)
   assert.throws(()=>make({prices:{sample:-5}}),/price/)
 })
 

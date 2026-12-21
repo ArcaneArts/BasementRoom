@@ -4,7 +4,7 @@ import {along,bounds,dist,inch,next,rect,area} from './room.js'
 import {Measure,Planks,pathOf,center,labelPoint,line} from './Drawing.jsx'
 
 const rad=Math.PI/180
-const home={yaw:32,tilt:30,zoom:1,panX:0,panY:0}
+const home={yaw:22,tilt:33,zoom:1,panX:0,panY:0}
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
 const lift=(point,height)=>[point[0],point[1],height]
 const wallPoly=(start,end,base,height)=>[lift(start,base),lift(end,base),lift(end,height),lift(start,height)]
@@ -208,7 +208,7 @@ export default function Scene({data,config,selection,pick,mode,setMode,showDims,
   }
   return <div className="stage">
     <div className="stageHead"><label className="island dropdown"><Box/>{mode}<ChevronDown/><select aria-label="Model view" value={mode} onChange={event=>chooseMode(event.target.value)}>{['Cutaway','Enclosed','Framing','Ceiling','Flooring','Isolate'].map(name=><option key={name}>{name}</option>)}</select></label>
-      <div className="island switches"><button aria-pressed={showDims} title="Dimensions" onClick={()=>setDims(!showDims)}><Ruler/></button>{flooring?<button className="link" onClick={()=>go('Shopping','Flooring')}>Box details</button>:<><button title="Panel labels" aria-pressed={labels} onClick={()=>setLabels(!labels)}><Layers/></button><button title="Duct outline" aria-pressed={duct} onClick={()=>setDuct(!duct)}><Columns3/></button></>}</div>
+      <div className="island switches"><button aria-pressed={showDims} title="Dimensions" onClick={()=>setDims(!showDims)}><Ruler/></button>{flooring?<button className="link" onClick={()=>go('Drawings','V',selection.part)}>2D plan</button>:<><button title="Panel labels" aria-pressed={labels} onClick={()=>setLabels(!labels)}><Layers/></button><button title="Duct outline" aria-pressed={duct} onClick={()=>setDuct(!duct)}><Columns3/></button></>}</div>
     </div>
     <div className="viewPort" ref={ref} {...handlers}>
       <svg key={mode} className="scene" width="100%" height="100%" aria-label="Orbiting room cutaway" role="img">
@@ -216,7 +216,7 @@ export default function Scene({data,config,selection,pick,mode,setMode,showDims,
           {Object.entries({concrete:['#c8cdd3','#f3f1eb'],shade:['#bcc8d6','#dce4ec'],lit:['#f9fafc','#d8dfe6'],roof:['#fdfdfd','#dee4ee'],blueprint:['#dfedff','#a0c6ff'],select:['#8bbdff','#4588ef']}).map(([key,pair])=><linearGradient key={key} id={key} x2=".25" y2="1"><stop stopColor={pair[0]}/><stop offset="1" stopColor={pair[1]}/></linearGradient>)}
           <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation={small?4:10}/></filter>
         </defs>
-        {flooring?<Floor {...{data,view,pick,selection}} vinyl focused/>:!isolated&&<><Floor {...{data,view,pick,selection}} vinyl={config.flooring&&!framed}/>{far.map(renderWall)}
+        {flooring?<Floor {...{data,view,pick,selection}} vinyl focused/>:!isolated&&<><Floor {...{data,view,pick,selection}} vinyl={!framed}/>{far.map(renderWall)}
           {!roof&&<g onClick={()=>pick('D')} className="clickable"><Door {...{data,config,view}} show={!framed}/></g>}
           {near.map(renderWall)}
           {duct&&!roof&&run.footprint.map((poly,index)=><g key={index} pointerEvents="none">
