@@ -244,6 +244,6 @@ export default function Scene({data,config,selection,pick,mode,setMode,showDims,
       </svg>
     </div>
     <div className="stageFoot"><div className="compass"><svg viewBox="-25 -25 50 50"><g transform={`rotate(${camera.yaw})`}><path d="M0 -17L7 11L0 6L-7 11Z" fill="var(--blue)"/><path d="M0 -17V6L-7 11Z" fill="var(--ink)"/></g></svg>Back</div>{toolbar}<button title="Isolate selection" className="island isolate" onClick={()=>chooseMode(isolated||flooring?'Cutaway':'Isolate')}><Focus/> {isolated||flooring?'All walls':'Isolate'}</button></div>
-    {!flooring&&((roof&&!ceiling)||(duct&&!run.measured))&&<div className="floatingNote">{roof&&!ceiling?'Ceiling not in buy list':'Beam and duct placed from photos'}</div>}
+    {!flooring&&((roof&&!ceiling)||(duct&&!run.measured))&&<div className="floatingNote">{roof&&!ceiling?'Ceiling not in buy list':'Beam and duct placed from the scan'}</div>}
   </div>
 }

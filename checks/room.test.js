@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {area,bounds,clip,exclude,initial,readInches,rect,room,upgrade} from '../room.js'
 import {formats,group} from '../layout.js'
-import {plan} from '../surfaces.js'
+import {plan,scanBox} from '../surfaces.js'
+import survey from '../survey/survey.json' with {type:'json'}
 import {boardCuts,oak} from '../floor.js'
 import {sticks} from '../wood.js'
 
@@ -233,12 +234,29 @@ test('beam, duct and pipes use taped heights and stay out of the counts until pl
   assert.equal(soffit.length,0)
   assert.equal(groups.length,2)
   for(const item of run.above) assert.ok(area(item.poly)>0,item.id)
-  // The beam sits nearest the front wall and stops at the angled entry.
-  const beam=bounds(run.above[0].poly[0][0])
-  assert.deepEqual([beam.top,beam.top+beam.height],[130,137])
-  assert.ok(beam.width<131)
+  const near=value=>Math.round(value*10)/10
+  const beam=bounds(run.above[0].poly[0][0]),ductwork=bounds(run.above[1].poly[0][0])
+  assert.deepEqual([near(beam.top),near(beam.top+beam.height)],[123.3,128.5])
+  // The duct bends toward the back wall by the door.
+  assert.deepEqual([near(ductwork.top),near(ductwork.top+ductwork.height)],[101.5,122])
   assert.equal(make({buildUp:2}).run.doorGap,.5625)
   assert.ok(make({buildUp:3}).run.alerts.some(message=>message.includes('interference')))
+})
+
+test('the scan can size a box that clears the beam, duct and pipes',()=>{
+  const {run,soffit}=make({mode:'drywall',plane:'boxed',buildUp:1.5,...scanBox(initial)})
+  assert.equal(run.boxed,true)
+  assert.ok(soffit.length>1)
+  for(const item of run.above) assert.ok(area(exclude(item.poly,run.footprint))<1e-6,item.id)
+})
+
+test('the survey and the starting plan agree',()=>{
+  const {room:{walls,door,corners},heights,frontStuds}=survey
+  const {back,right,front,left,head,leaf,height,beam,underside,undersideDoor,pipe,supports}=initial
+  assert.deepEqual([back,right,front,left,head,leaf],[walls.back,walls.right,walls.front,walls.left,door.head,door.leafTop])
+  assert.deepEqual([height,beam,underside,undersideDoor,pipe],[heights.joists,heights.beam,heights.ductFarFromDoor,heights.ductNearDoor,heights.lowestPipe])
+  assert.deepEqual(supports.F,frontStuds.fromFrontJoint)
+  assert.deepEqual(make({}).model.points,corners)
 })
 
 test('front wall seams land on its taped studs',()=>{

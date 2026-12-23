@@ -1,0 +1,39 @@
+{
+  "about": "Everything measured in the basement. Inches. x runs right from the left wall, y runs from the back wall to the front, z runs up from the floor. See AGENTS.md for how far to trust each source.",
+  "room": {
+    "source": "tape",
+    "corners": [[0,0],[131,0],[131,128],[91,158],[0,158]],
+    "walls": {"back":131,"right":128,"diagonal":50,"front":91,"left":158},
+    "door": {"rough": 35, "head": 82.5, "leafTop": 81}
+  },
+  "heights": {
+    "source": "tape",
+    "joists": 94.75,
+    "beam": 83.5625,
+    "ductFarFromDoor": 85.25,
+    "ductNearDoor": 85.5,
+    "lowestPipe": 91.5
+  },
+  "overheadNote": "near and far are distances from the face of the front wall studs, into the room. A list is an edge that bends: [inches from the front left corner, distance]. From the mesh, cross-checked with two photos. The app draws from this list.",
+  "overhead": [
+    {"id":"beam","name":"Beam","near":29.5,"far":34.7,"rise":null,"plusMinus":1},
+    {"id":"duct","name":"Duct","near":36,"far":[[0,49.5],[115,49.5],[121,51.6],[127,54.5],[131,56.5]],"rise":8,"plusMinus":1},
+    {"id":"pipe","name":"Pipes","near":55.5,"far":60,"rise":1.5,"plusMinus":1.5}
+  ],
+  "vent": {"source":"scan and photos","x":[41.9,52],"y":[108.5,116.8],"plusMinus":1.5},
+  "joists": {"source":"scan and photos","run":"back to front","centers":[10.5,34.8,59,83.2,107.7],"plusMinus":1},
+  "outOfSquare": {"source":"scan","note":"The front wall runs about 0.7 degrees off the back wall, so the room is about 1 inch deeper at the door end. The right wall bulges out about 2.5 inches past y 98. The left wall wanders by 2 inches or more behind plastic and stored items."},
+  "unsettled": ["Depth along the left wall: tape says 158. The mesh says about 156.5 to the front stud faces and 159 to the drywall behind them. Tape it again before cutting drywall for the left wall.", "Where the cream pipe turns toward the back wall near the left wall. A box sized from the scan does not cover that turn."],
+  "frontStuds": {"source":"tape in photos","fromFrontJoint":[1.25,2.75,19.75,28.5,30,41.5,43,66.625]},
+  "surfaces": [
+    {"id":"left-wall","name":"Left wall","axis":"x","at":0,"box":[-9,9,5,92,15,78],"source":"tape"},
+    {"id":"right-wall","name":"Right wall","axis":"x","at":131,"box":[122,140,5,92,15,78],"source":"tape"},
+    {"id":"back-wall","name":"Back wall","axis":"y","at":0,"box":[5,125,-9,9,15,78],"source":"tape"},
+    {"id":"front-studs","name":"Front wall, face of studs","axis":"y","at":158,"box":[3,88,150,159.2,15,78],"reach":1.2,"source":"tape"},
+    {"id":"front-drywall","name":"Front wall, drywall behind studs","axis":"y","at":160.65,"box":[3,88,150,170,15,78],"source":"scan"},
+    {"id":"duct-bottom-far","name":"Duct bottom, far from door","axis":"z","at":85.25,"box":[2,40,109,121,80,92],"source":"tape"},
+    {"id":"duct-bottom-near","name":"Duct bottom, near door","axis":"z","at":85.5,"box":[80,114,109,121,80,92],"source":"tape"},
+    {"id":"duct-edge-back","name":"Duct edge toward back wall","axis":"y","at":108.5,"box":[20,105,100,114,86.5,93],"source":"scan"},
+    {"id":"duct-edge-front","name":"Duct edge toward front wall","axis":"y","at":122,"box":[20,80,117,123.5,86.5,93],"source":"scan"}
+  ]
+}

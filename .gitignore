@@ -9,3 +9,4 @@ artifacts/
 
 ios/*.xcodeproj
 ios/Info.plist
+__pycache__/
