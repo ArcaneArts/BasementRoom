@@ -24,7 +24,7 @@ function Buy({data,config,go,copy,setTab}) {
     {data.groups.map(batch=><button className="buyRow" key={batch.prefix} onClick={()=>go('Drawings',batch.faces[0].id,null,true)}><strong>{batch.buy}</strong><span>{groupTitle(batch)}<small>{format(batch.key)} · {batch.count} used + {batch.extra} spare{batch.packSize>1?` · ${batch.buy/batch.packSize} packs`:''}</small></span><ChevronRight/></button>)}
     {data.wood.stock.map(batch=><button className="buyRow" key={woodLabel(batch)} onClick={()=>setTab('Framing')}><strong>{batch.buy}</strong><span>{batch.type} · {feet(batch.length)}<small>{batch.boards.length} used + {batch.extra} spare</small></span><ChevronRight/></button>)}
     {priced&&<small>{data.buy} drywall sheets · {data.wood.buy} boards</small>}
-    <Warn><div><b>{data.run.measured?'Before buying':'Measure the duct'}</b><br/>{data.run.alerts.at(-1)}
+    <Warn><div><b>{data.run.measured?'Before buying':'Door clearance'}</b><br/>{data.run.alerts.at(-1)}
       <details><summary>All checks</summary>{data.run.alerts.slice(0,-1).join(' ')} {data.wood.warnings.join(' ')} Check framing, access panels and vents. <button className="link" onClick={()=>go('Measurements','D')}>Review measurements</button></details></div></Warn>
   </div>
 }
@@ -82,7 +82,7 @@ function Ceiling({data,config,edit,saveFields,go}) {
       <Warn>{data.run.alerts.join(' ')}</Warn>
       {data.groups.slice(1).map(batch=><Batch key={batch.prefix} batch={batch} go={go}/>)}
     </>}
-    <details open={config.plane==='boxed'}><summary>Duct measurements</summary><DuctFields {...{config,saveFields}}/></details>
+    <details open={config.plane==='boxed'}><summary>Beam & duct measurements</summary><DuctFields {...{run:data.run,config,saveFields}}/></details>
     <button className="link" onClick={()=>go('Drawings','C')}>Open ceiling plan <ArrowRight/></button></>
 }
 function Wood({data,config,edit,saveFields,go}) {
