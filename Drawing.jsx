@@ -59,6 +59,29 @@ export function Plan({model,focus,check,pick,compact=false}) {
   </svg>
 }
 
+// Beam, duct and pipes seen end on, with the front wall at the left.
+export function Overhead({run,config}) {
+  const {above,bottom}=run,scale=4.6,left=30,low=79,floor=(config.height-low)*scale+16
+  const at=(across,up)=>[left+across*scale,16+(config.height-up)*scale]
+  const levels=[['Joists',config.height],['Pipes',config.pipe],['Duct',above[1].bottom],['Beam',above[0].bottom],['Door top',config.leaf]]
+  const spots=levels.map(([,up])=>at(0,up)[1])
+  for(let index=1;index<spots.length;index++)spots[index]=Math.max(spots[index],spots[index-1]+15)
+  return <svg className="draft overhead" viewBox={`0 0 ${left+66*4.6+130} ${floor+12}`} role="img" aria-label="Beam, duct and pipes from the end">
+    <path d={line(at(0,config.height),at(63,config.height))} className="joist"/>
+    <path d={line(at(0,config.height),[left,floor])} className="joist"/>
+    <path d={line(at(0,config.leaf),at(63,config.leaf))} className="leaf"/>
+    {config.buildUp!==null&&<path d={line(at(0,bottom),at(63,bottom))} className="finish"/>}
+    {above.map(item=>{
+      const [x,y]=at(item.near,item.top),wide=(item.far-item.near)*scale,tall=(item.top-item.bottom)*scale,middle=x+wide/2
+      if(item.id==='beam')return <path key={item.id} className="steel" d={`M${x} ${y}h${wide}v3H${middle+1.5}V${y+tall-3}H${x+wide}v3H${x}v-3H${middle-1.5}V${y+3}H${x}Z`}/>
+      if(item.id==='pipe')return <g key={item.id} className="steel"><circle cx={x+4} cy={at(0,item.bottom)[1]-4} r="4"/><circle cx={x+wide-3} cy={at(0,config.height)[1]+5} r="3"/></g>
+      return <g key={item.id} className="metal"><rect x={x} y={y} width={wide} height={tall}/><text x={middle} y={y+tall/2}>Duct</text></g>
+    })}
+    {levels.map(([name,up],index)=><g key={name}><path d={`M${at(63,up)}h8L${at(66,0)[0]+4} ${spots[index]}h4`} className="lead"/><text className="level" x={at(66,0)[0]+11} y={spots[index]}>{name} {inch(up)}</text></g>)}
+    <text transform={`translate(${left-14} ${(16+floor)/2}) rotate(-90)`}>Front wall</text>
+  </svg>
+}
+
 const browns=['#684b3b','#735343','#614537','#785949','#604536','#725446','#694e3e','#80614e','#674b3d','#5a4033','#775745']
 export function Planks({face,project,selected,pick}) {
   const grain=useId()
@@ -82,7 +105,7 @@ export function Planks({face,project,selected,pick}) {
   </>
 }
 
-export function Outline({face,selected,pick,small=false,stock=false,ghost=null}) {
+export function Outline({face,selected,pick,small=false,stock=false,ghost=null,above=null}) {
   const waste=useId()
   const {box,pieces}=face
   const pad=small?12:64, side=small?300:500
@@ -110,6 +133,10 @@ export function Outline({face,selected,pick,small=false,stock=false,ghost=null})
     {face.supports?.map(position=><path key={position} d={line(project([position,0]),project([position,box.height]))} stroke="var(--blue)" strokeDasharray="4 4" pointerEvents="none"/>)}
     {face.opening && <g className="planInfo" transform={`translate(${center(face.opening[0].map(project))})`}><text y="-9">Door</text><text y="10">{inch(face.door)} × {inch(face.head)}</text></g>}
     {ghost && <path d={pathOf(ghost,project)} className="ghost"/>}
+    {above?.filter(item=>item.poly.length).map(item=>{
+      const points=item.poly[0][0].map(project),{left,top,width:wide,height:tall}=bounds(points)
+      return <g key={item.id} className="above"><path d={pathOf(item.poly,project)} className="ghost"/><text className="origin" x={left+Math.min(wide/2,box.width*scale*.35)} y={top+tall/2}>{item.name}</text></g>
+    })}
     {face.access?.map((item,index)=><path key={index} className="ghost" d={pathOf([item.shape],project)}/>)}
     {!small && <><Measure start={[pad,pad]} end={[width-pad,pad]} offset={-22} label={inch(box.width)} size={16}/><Measure start={[pad,height-pad]} end={[pad,pad]} offset={-22} label={inch(box.height)} size={16}/>
       {face.plan && face.outline.map((start,index)=>{

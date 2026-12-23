@@ -1,7 +1,7 @@
 import React,{useState,useEffect} from 'react'
 import {ChevronDown,TriangleAlert,ArrowRight,X,Plus} from 'lucide-react'
 import {initial,readInches,inch,num,square,feet,codes} from './room.js'
-import {Plan,Outline} from './Drawing.jsx'
+import {Overhead,Plan,Outline} from './Drawing.jsx'
 import {wallName} from './wood.js'
 import {Edge,tick,useEdges} from './Chrome.jsx'
 
@@ -58,10 +58,14 @@ export function Access({config,edit,saveFields,data}) {
     <small>{planFace?'Measure from the back left corner.':'Measure from the lower left, facing the wall.'}</small>
     <button className="soft"><Plus/>Add opening</button>{error&&<small role="alert">{error}</small>}</form></>
 }
-export function DuctFields({config,saveFields,focus}) {
-  return <><p>Measure the outside of the box from the back left corner. At 0°, length runs right and width runs toward the front. Angles turn clockwise.</p>
-    {[['beam','Beam underside'],['drop','Drop from beam'],['underside','Duct underside'],['buildUp','Finish below duct'],['runX','Start from left'],['runY','Start from back'],['angle','Run angle'],['runLength','Run length'],['runWidth','Box width']].map(([key,label])=><Field key={key} label={label} unit={key==='angle'?'°':'in'} optional={initial[key]===null} value={config[key]} focus={focus} onSave={value=>saveFields({[key]:value})} original={['drop','underside'].includes(key)?'≈'+inch(initial[key]):undefined}/>)}
-    <small>Original readings: 95″ − 11½″ gives 83½″ only if the beam sits flush with the ceiling. The duct measured about 82½″.</small></>
+export function DuctFields({run,config,saveFields,focus}) {
+  const depth=(key,label)=><Field key={key} label={label} value={config[key]} focus={focus} onSave={value=>saveFields({[key]:value})} original={config[key]!==initial[key]?inch(initial[key]):undefined}/>
+  return <><Overhead {...{run,config}}/>
+    <p>Heights are taped from the floor. Distances from the front wall are estimated from photos, so the box is not in your counts yet.</p>
+    {depth('beam','Beam underside')}{depth('underside','Duct, far from door')}{depth('undersideDoor','Duct, near door')}{depth('pipe','Lowest pipe')}{depth('leaf','Top of door')}
+    <h3>Still to tape</h3><p>From the front wall studs straight into the room: both edges of the beam, both edges of the duct, and the far side of the pipes.</p>
+    <h3>Finished box</h3><p>Measure the outside of the box from the back left corner. At 0°, length runs right and width runs toward the front. Angles turn clockwise.</p>
+    {[['buildUp',`Finish below ${run.above[0].bottom<=run.above[1].bottom?'beam':'duct'}`],['runX','Start from left'],['runY','Start from back'],['angle','Run angle'],['runLength','Run length'],['runWidth','Box width']].map(([key,label])=><Field key={key} label={label} unit={key==='angle'?'°':'in'} optional={initial[key]===null} value={config[key]} focus={focus} onSave={value=>saveFields({[key]:value})}/>)}</>
 }
 
 export function Measurements({config,edit,saveFields,data,go,selection,select}) {
@@ -81,16 +85,16 @@ export function Measurements({config,edit,saveFields,data,go,selection,select}) 
   const delta=check!=null?model.checks[check]:null
   return <div className="scroll" ref={edges}><main className="workspace measured">
     <div className="sticky"><Edge/><h1>Measurements</h1><div className="paperView dots">
-      {duct?<Outline face={data.faces.find(face=>face.id==='C')??{...data.ceiling,pieces:[{id:'C',poly:[model.points],...model.box}]}} ghost={data.run.footprint}/>:<Plan compact model={model} check={check} focus={selection.face} pick={focus}/>}
+      {duct?<Outline face={data.faces.find(face=>face.id==='C')??{...data.ceiling,pieces:[{id:'C',poly:[model.points],...model.box}]}} ghost={data.run.measured?data.run.footprint:null} above={data.run.above}/>:<Plan compact model={model} check={check} focus={selection.face} pick={focus}/>}
     </div>
-    <div className="row"><strong>{duct?'Duct footprint':delta?delta.label:'Room perimeter'}</strong><b>{duct?(data.run.measured?'Measured':'Provisional'):inch(delta?.actual??model.perimeter)}</b></div>
+    <div className="row"><strong>{duct?(data.run.measured?'Box footprint':'Beam, duct and pipes'):delta?delta.label:'Room perimeter'}</strong><b>{duct?(data.run.measured?'Measured':'Provisional'):inch(delta?.actual??model.perimeter)}</b></div>
     {delta&&<small>Tape {inch(delta.observed)} · model {delta.actual.toFixed(2)}″ · difference {(delta.actual-delta.observed).toFixed(2)}″</small>}
     <small className="desktop">A Back left · B Back right · C Right joint<br/>D Front joint · E Front left · Assumed door swing</small>
     </div>
     <section className="formPage cascade"><div className="row fieldLinks"><button className="link" onClick={()=>jump('areas')}>Areas <ArrowRight/></button><button className="link" onClick={()=>jump('verify')}>Remeasure <ArrowRight/></button></div>
       <h2>Walls & height</h2>
       <small>Inches, e.g. 82.5 or 82 1/2</small>
-      {field('back','Back wall','B')}{field('left','Left wall','L')}{field('right','Right wall','R')}{field('front','Front wall','F')}{field('height','Ceiling height','B',{original:'≈95″'})}
+      {field('back','Back wall','B')}{field('left','Left wall','L')}{field('right','Right wall','R')}{field('front','Front wall','F')}{field('height','Ceiling height','B',{original:config.height!==initial.height?inch(initial.height):undefined})}
       <details><summary>Corner angles</summary><p>Inside angles default to 90°.</p>{['leftAngle','rightAngle','frontAngle'].map((key,index)=>field(key,['Back left','Back right','Front left'][index],'P',{unit:'°',link:null,original:undefined}))}</details>
       <h2 id="entry">Angled entry</h2><div className="row">Calculated wall <b>{inch(model.diagonal)}</b></div>
       <small>Original tape: ≈51″ across, 50½″ adding the frame and returns.</small>
@@ -103,11 +107,11 @@ export function Measurements({config,edit,saveFields,data,go,selection,select}) 
       <h2 id="verify">Remeasure</h2>
       {[
         ['entry','Door wall','Both returns, full diagonal, rough opening and clearance above trim.'],
-        ['duct','Beam & duct','Ends from back left, angle, width, underside heights and finish thickness.'],
+        ['duct','Beam & duct','Distances from the front wall, and finish thickness.'],
         ['centers','Framing','Existing walls, stud centers, joists and backing at seams.'],
         ['equipment','Equipment & vents','Panel and vent edges, plus service clearances.']
       ].map(([target,label,help])=><button key={target} className="checkRow" onClick={()=>jump(target)}><span>{label}<small>{help}</small></span><ArrowRight/></button>)}
-      <details id="duct" onToggle={event=>setDuct(event.currentTarget.open)}><summary>Beam & duct</summary><DuctFields config={config} saveFields={saveFields} focus={()=>setDuct(true)}/></details>
+      <details id="duct" onToggle={event=>setDuct(event.currentTarget.open)}><summary>Beam & duct</summary><DuctFields run={data.run} config={config} saveFields={saveFields} focus={()=>setDuct(true)}/></details>
       <details id="equipment"><summary>Equipment & vent openings</summary><Access {...{config,edit,saveFields,data}}/></details>
       <details id="centers"><summary>Measured stud centers</summary><p>List inches from the left as you face each wall, separated by commas. These positions affect seams, not lumber counts.</p>{codes.map(id=><Field key={id} text label={wallName(id)+' supports'} value={config.supports[id]?.join(', ')??''} optional unit="" focus={()=>focus(id)} onSave={text=>saveFields({supports:{...config.supports,[id]:text.trim()?text.split(',').map(readInches):[]}})}/>)}</details>
       <h2 id="areas">Areas</h2><Areas data={data} go={go}/>

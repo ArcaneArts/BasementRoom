@@ -1,18 +1,27 @@
 import boolean from 'polygon-clipping'
 
 export const initial = {
-  back: 131, left: 158, front: 91, right: 128, height: 95,
+  back: 131, left: 158, front: 91, right: 128, height: 94.75,
   leftAngle: 90, rightAngle: 90, frontAngle: 90,
-  anchor: 'front', offset: 6, door: 35, head: 82.5,
-  beam: null, drop: 11.5, underside: 82.5, buildUp: null,
+  anchor: 'front', offset: 6, door: 35, head: 82.5, leaf: 81,
+  beam: 83.5625, underside: 85.25, undersideDoor: 85.5, pipe: 91.5, buildUp: null,
   runX: null, runY: null, runWidth: null, runLength: null, angle: 0,
   mode: 'walls', plane: 'reference', level: 82, extend: true,
   stock: '48x96', orientation: 'Auto', module: '24x48', across: true,
-  pack: 1, spare: 10, disabled: [], custom: [], access: [], supports: {},
+  pack: 1, spare: 10, disabled: [], custom: [], access: [],
+  // Front wall studs read off a tape in photos. Two entries 1.5 apart are a doubled stud, or one turned flat.
+  supports: {F:[1.25,2.75,19.75,28.5,30,41.5,43,66.625]},
   existing: ['F','D'], spacing: 16, lumber: '2×4', stick: 96, topPlates: 2, kerf: 0.125,
   woodExtra: 10, headerType: '2×6', headerPlies: 2, treated: true, align: false, blocking: 0,
   prices:{},
   checks: [51, 6, 9.5, 203, 132, 163, 179], theme: 'System'
+}
+// Plans saved before the heights were remeasured still hold the first sketch's readings. Values the user changed stay.
+export function upgrade(saved) {
+  if('leaf' in saved) return saved
+  const first={height:95,underside:82.5}
+  const kept=Object.fromEntries(Object.entries(saved).filter(([key,value])=>first[key]!==value))
+  return {...kept,supports:{...initial.supports,...saved.supports}}
 }
 export const names = ['Back wall','Right wall','Door wall','Front wall','Left wall']
 export const corners = ['Back left','Back right','Right joint','Front joint','Front left']

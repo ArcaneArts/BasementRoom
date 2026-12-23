@@ -4,7 +4,7 @@ import {framing} from './wood.js'
 import {budget,validateMaterials} from './materials.js'
 import {flooring} from './floor.js'
 
-const optional = ['beam','buildUp','runX','runY','runWidth','runLength']
+const optional = ['buildUp','runX','runY','runWidth','runLength']
 const choices={anchor:['front','right'],mode:['walls','drywall','tile'],plane:['reference','boxed','dropped'],orientation:['Auto','Horizontal','Vertical'],module:['24x24','24x48'],theme:['System','Light','Dark'],lumber:['2×4','2×6'],headerType:['2×4','2×6','2×8','2×10','2×12'],topPlates:[1,2],headerPlies:[1,2,3],stick:[96,108,120,144,168,192]}
 function validate(config) {
   validateMaterials(config)
@@ -12,7 +12,7 @@ function validate(config) {
     const value=config[key]
     if(optional.includes(key)&&value===null) continue
     if(typeof defaultValue==='number'||defaultValue===null) {
-      const min=['angle','runX','runY'].includes(key)?-600:['offset','spare','woodExtra','buildUp','kerf','drop','blocking'].includes(key)?0:0.01
+      const min=['angle','runX','runY'].includes(key)?-600:['offset','spare','woodExtra','buildUp','kerf','blocking'].includes(key)?0:0.01
       const max=['spare','woodExtra'].includes(key)?100:600
       if(!Number.isFinite(value)||value<min||value>max) throw Error(`${key}: use a value between ${min} and ${max}.`)
     }
@@ -28,33 +28,48 @@ function validate(config) {
   if(!config.supports||typeof config.supports!=='object'||config.access.length>50||config.existing.some(id=>!codes.includes(id))) throw Error('Check the framing or access details.')
 }
 
+// How far each run sits from the front wall's studs. Read from photos, not a tape, so nothing is cut or counted from these.
+const positions=[
+  {id:'beam',name:'Beam',near:21,far:28,rise:null},
+  {id:'duct',name:'Duct',near:31,far:51,rise:8},
+  {id:'pipe',name:'Pipes',near:54,far:58.5,rise:1.5}
+]
+function overhead(model,config) {
+  const {start,end,width}=model.walls[3],reach=600
+  const inward=([horiz,vert],distance)=>[horiz-(end[1]-start[1])/width*distance,vert+(end[0]-start[0])/width*distance]
+  const [from,to]=[along(start,end,-reach),along(start,end,width+reach)]
+  const under={beam:config.beam,duct:Math.min(config.underside,config.undersideDoor),pipe:config.pipe}
+  return positions.map(({rise,...item})=>{
+    const strip=[inward(from,item.near),inward(to,item.near),inward(to,item.far),inward(from,item.far)]
+    return {...item,bottom:under[item.id],top:rise?Math.min(config.height,under[item.id]+rise):config.height,poly:clip([model.points],[strip])}
+  })
+}
+
 function duct(model,config) {
   const measured=[config.runX,config.runY,config.runLength,config.runWidth].every(Number.isFinite)
-  const start=measured?[config.runX,config.runY]:[model.box.left,model.box.top+model.box.height*.78]
-  const angle=measured?config.angle:0
-  const end=ray(start,measured?config.runLength:model.box.width,angle)
-  const width=measured?config.runWidth:model.box.height*.14
-  const footprint=clip([model.points],[[start,end,ray(end,width,angle+90),ray(start,width,angle+90)]])
+  const above=overhead(model,config),start=[config.runX,config.runY],{angle,runWidth:width}=config
+  const end=measured&&ray(start,config.runLength,angle)
+  const footprint=measured?clip([model.points],[[start,end,ray(end,width,angle+90),ray(start,width,angle+90)]]):above.flatMap(item=>item.poly)
   if(measured&&!footprint.length) throw Error('The duct misses the room. Check its start point and direction.')
-  const bottom=config.underside-(config.buildUp??0)
+  const lowest=above[0].bottom<=above[1].bottom?above[0]:above[1],bottom=lowest.bottom-(config.buildUp??0)
   const ready=measured && config.buildUp!==null
   const boxed=config.mode!=='walls' && config.plane==='boxed' && ready
   const dropped=config.mode!=='walls' && config.plane==='dropped'
-  if(bottom<=0||bottom>=config.height) throw Error('The duct finish must be above the floor and below the ceiling.')
+  if(bottom<=0||bottom>=config.height) throw Error('The beam and duct finish must be above the floor and below the ceiling.')
   if(dropped&&config.level>=config.height) throw Error('Choose a finish level below the main ceiling.')
   const alerts=[]
-  if(!measured) alerts.push('Dashed duct outline is approximate. Check size and position.')
-  if(config.buildUp===null) alerts.push('Add finish thickness below the duct.')
-  if(config.beam!==null && Math.abs(config.beam-config.drop-config.underside)>.125) alerts.push(`Beam minus drop gives ${inch(config.beam-config.drop)}, not ${inch(config.underside)}. Using the duct underside reading.`)
-  if(!ready && config.plane==='boxed' && config.mode!=='walls') alerts.push('Missing duct measurements. Counts exclude the box.')
-  if(config.mode!=='walls'&&!boxed&&!dropped) alerts.push('The full-height ceiling intersects the duct.')
+  if(!measured) alerts.push('Beam, duct and pipe heights are measured. Their distances from the front wall are estimated from photos.')
+  if(config.buildUp===null) alerts.push(`Add finish thickness below the ${lowest.name.toLowerCase()}.`)
+  if(!ready && config.plane==='boxed' && config.mode!=='walls') alerts.push('Missing box measurements. Counts exclude the box.')
+  if(config.mode!=='walls'&&!boxed&&!dropped) alerts.push('A ceiling on the joists runs into the beam, duct and pipes.')
+  if(boxed&&config.pipe<config.height) alerts.push(`The pipes hang ${inch(config.height-config.pipe)} below the joists. Keep them inside the box.`)
   if(dropped) {
     const gap=bottom-config.level
-    alerts.push(`Duct clearance ${inch(gap)}. ${gap<=0?'Finish conflicts with duct.':'Verify clearance for the entire suspension or framing system.'}`)
+    alerts.push(`${lowest.name} clearance ${inch(gap)}. ${gap<=0?`Finish conflicts with the ${lowest.name.toLowerCase()}.`:'Verify clearance for the entire suspension or framing system.'}`)
   }
-  const doorGap=(dropped?config.level:bottom)-config.head
-  alerts.push(`${inch(doorGap)} ${dropped?'ceiling':'duct'} clearance above the door frame. ${doorGap<=0?'Check for interference before cutting.':'Confirm the run and trim.'}`)
-  return {footprint,measured,boxed,dropped,bottom,ready,alerts}
+  const doorGap=(dropped?config.level:bottom)-config.leaf,bare=!dropped&&config.buildUp===null
+  alerts.push(`${inch(doorGap)} between the top of the door and the ${dropped?'ceiling':bare?lowest.name.toLowerCase():'box'}. ${doorGap<=0?'Check for interference before cutting.':bare?'Framing plus drywall has to be thinner than that, or the door will hit it.':'Swing the door to confirm.'}`)
+  return {above,doorGap,footprint,measured,boxed,dropped,bottom,ready,alerts}
 }
 
 function surface(data,config) {

@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useRef,useLayoutEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Box,PanelsTopLeft,Ruler,ShoppingCart,Share,ArrowRight,ChevronDown,ChevronUp,ChevronRight,ChevronLeft,Sun,Moon,Monitor,Maximize2,X,Download,Printer,Copy,RotateCcw,FileUp,SquareStack,Link,ClipboardPaste} from 'lucide-react'
-import {initial,inch,num,square,feet} from './room.js'
+import {initial,inch,num,square,feet,upgrade} from './room.js'
 import {plan} from './surfaces.js'
 import {format} from './layout.js'
 import {wallName} from './wood.js'
@@ -22,7 +22,7 @@ const tabs=[['Model',Box],['Drawings',PanelsTopLeft],['Measurements',Ruler],['Sh
 const themes={System:Monitor,Light:Sun,Dark:Moon}
 const current=config=>({config,data:plan(config)})
 function readPlan(text) {
-  const saved=JSON.parse(text)
+  const saved=upgrade(JSON.parse(text))
   const config=Object.fromEntries(Object.keys(initial).map(key=>[key,saved[key]??initial[key]]))
   if(typeof config.prices==='object'&&!Array.isArray(config.prices)) {
     config.prices=Object.fromEntries(Object.entries(config.prices).filter(([key])=>!key.startsWith('floor:')))
@@ -70,7 +70,7 @@ function Shapes({data,selection,select,setExpanded,face,piece,sheet,stock,toggle
     <div className="stageHead"><div className="island"><button aria-pressed={floor} onClick={()=>select('P')}>Plan</button><button aria-pressed={!floor&&!vinyl&&!stock&&!frame} onClick={()=>{leave();if(floor||vinyl)select('B');toggleStock(false)}}>Elevation</button>{floor||vinyl?<button aria-pressed={vinyl} onClick={()=>select('V')}>Floor</button>:<button aria-pressed={stock} disabled={!sheet} onClick={()=>{leave();const first=piece??face.pieces[0];select(first.face,first.id,true)}}>Stock</button>}{!floor&&!vinyl&&data.wood.frames[face.id]&&<button aria-pressed={!!frame} onClick={()=>{select(face.id);setMode('Framing')}}>Framing</button>}</div>
     {stock&&sheet?<label className="island dropdown">{sheet.id}<ChevronDown/><select aria-label="Source sheet" value={sheet.id} onChange={event=>viewSheet(event.target.value)}>{data.sheets.map(item=><option key={item.id} value={item.id}>{item.name} · {item.pieces.map(piece=>piece.id).join(' / ')}</option>)}</select></label>:<label className="island dropdown">{face.name}<ChevronDown/><select aria-label="Drawing surface" value={face.id} onChange={event=>select(event.target.value)}><option value="P">Floor plan</option>{[data.floor.face,...data.walls,data.ceiling,...data.soffit].map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
     </div>
-    <Flat reset={stock?sheet?.id:face.id+!!frame}>{frame?<FramePlan {...{frame,config,member}} wall={face} pick={setMember}/>:stock&&sheet?<Outline face={sheet} stock selected={piece?.id} pick={part=>select(part.face,part.id,true)}/>:floor?<Plan model={data.model} pick={select}/>:<Outline face={face} selected={selection.part} pick={part=>{select(face.id,part.id);if(vinyl)setExpanded(true)}} ghost={face.id==='C'?data.run.footprint:null}/>}</Flat>
+    <Flat reset={stock?sheet?.id:face.id+!!frame}>{frame?<FramePlan {...{frame,config,member}} wall={face} pick={setMember}/>:stock&&sheet?<Outline face={sheet} stock selected={piece?.id} pick={part=>select(part.face,part.id,true)}/>:floor?<Plan model={data.model} pick={select}/>:<Outline face={face} selected={selection.part} pick={part=>{select(face.id,part.id);if(vinyl)setExpanded(true)}} ghost={face.id==='C'&&data.run.measured?data.run.footprint:null} above={face.id==='C'?data.run.above:null}/>}</Flat>
     {!frame&&<div className="drawingHint">{stock?'Hatching marks scrap':floor?'Back at top · assumed door swing':vinyl?layoutNote(data.floor):face.plan?'Dashed outline: duct or access':'Inside view · origin at lower left'}</div>}
   </div>
 }

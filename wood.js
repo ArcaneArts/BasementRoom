@@ -33,8 +33,9 @@ export function framing(config,model) {
       for(const side of [start-thickness,end]) member('Jack stud',side,thickness,thickness,config.head-thickness)
       member('Header',start-thickness,config.head,config.door+3,depth[headerType],true,headerType,headerPlies)
     }
-    const centers=[.75,width-.75]
-    for(let center=spacing;center<width-.75-epsilon;center+=spacing) centers.push(center)
+    const known=existing&&config.supports[id]?.length>0
+    const centers=known?[...config.supports[id],width-.75]:[.75,width-.75]
+    for(let center=spacing;!known&&center<width-.75-epsilon;center+=spacing) centers.push(center)
     for(const center of centers) {
       if(frame.members.some(part=>part.width===thickness && Math.abs(part.left+.75-center)<thickness-epsilon)) continue
       const over=isDoor && center>start-.75 && center<end+.75

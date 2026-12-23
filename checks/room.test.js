@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {area,bounds,clip,exclude,initial,readInches,rect,room} from '../room.js'
+import {area,bounds,clip,exclude,initial,readInches,rect,room,upgrade} from '../room.js'
 import {formats,group} from '../layout.js'
 import {plan} from '../surfaces.js'
 import {boardCuts,oak} from '../floor.js'
@@ -17,9 +17,9 @@ test('field geometry and working dimensions remain distinct',()=>{
   assert.deepEqual(model.checks.map(item=>+item.actual.toFixed(2)),[50,6,9,205.24,134.39,162.98,181.01])
   assert.equal(model.perimeter,558)
   assert.equal(model.floor,20098)
-  assert.equal(model.perimeter*95,53010)
+  assert.equal(model.perimeter*initial.height,52870.5)
   assert.equal(area([model.opening]),2887.5)
-  assert.equal(groups[0].coverage,50122.5)
+  assert.equal(groups[0].coverage,49983)
   assert.equal(room({...initial,anchor:'right',offset:9.5}).jamb,9.5)
   assert.equal(readInches('9 1/2'),9.5)
   assert.equal(readInches('3/4'),.75)
@@ -135,8 +135,8 @@ test('measured box removes its footprint and wall contact only once',()=>{
   const data=make(boxed)
   assert.equal(data.ceiling.net,20098-70*18)
   assert.equal(data.soffit[0].net,70*18)
-  assert.equal(data.soffit.slice(1).reduce((sum,face)=>sum+face.net,0),(70*2+18)*14)
-  assert.equal(data.walls[4].net,158*95-18*14)
+  assert.equal(data.soffit.slice(1).reduce((sum,face)=>sum+face.net,0),(70*2+18)*(94.75-(83.5625-1.5)))
+  assert.equal(data.walls[4].net,158*94.75-18*(94.75-(83.5625-1.5)))
   assert.equal(make({...boxed,buildUp:null}).soffit.length,0)
   assert.equal(make({...boxed,mode:'walls'}).groups.length,1)
   const low=make({mode:'tile',plane:'dropped',extend:false,level:81})
@@ -155,7 +155,7 @@ test('pack rounding, openings and finish changes reconcile independently',()=>{
     assert.equal(tiles.count,tiles.parts)
     assert.equal(tiles.buy,Math.ceil((tiles.parts+Math.ceil(tiles.parts*.1))/8)*8)
     assert.equal(active.buy,walls.buy+box.buy)
-    assert.equal(walls.faces[0].net,131*95-32*41)
+    assert.equal(walls.faces[0].net,131*94.75-32*41)
     assert.equal(area(clip(walls.faces[0].shape,rect(32,41,24,28))),0)
     assert.ok(tiles.faces[0].pieces.some(part=>part.area<part.width*part.height))
   }
@@ -222,4 +222,40 @@ test('framing diagrams include every cut once',()=>{
 
 test('blur sizes are literal, because iOS Lockdown Mode ignores variables in them',async()=>{
   assert.doesNotMatch(await readFile(new URL('../style.css',import.meta.url),'utf8'),/backdrop-filter:[^;}\n]*var\(/)
+})
+
+test('beam, duct and pipes use taped heights and stay out of the counts until placed',()=>{
+  const {run,soffit,groups}=make({mode:'drywall',plane:'boxed'})
+  assert.deepEqual(run.above.map(item=>[item.id,item.bottom]),[['beam',83.5625],['duct',85.25],['pipe',91.5]])
+  assert.equal(run.bottom,83.5625)
+  assert.equal(run.doorGap,2.5625)
+  assert.equal(run.measured,false)
+  assert.equal(soffit.length,0)
+  assert.equal(groups.length,2)
+  for(const item of run.above) assert.ok(area(item.poly)>0,item.id)
+  // The beam sits nearest the front wall and stops at the angled entry.
+  const beam=bounds(run.above[0].poly[0][0])
+  assert.deepEqual([beam.top,beam.top+beam.height],[130,137])
+  assert.ok(beam.width<131)
+  assert.equal(make({buildUp:2}).run.doorGap,.5625)
+  assert.ok(make({buildUp:3}).run.alerts.some(message=>message.includes('interference')))
+})
+
+test('front wall seams land on its taped studs',()=>{
+  const {faces,wood}=make({})
+  const front=faces.find(face=>face.id==='F')
+  assert.equal(front.unsupported,false)
+  assert.deepEqual(front.pieces.map(piece=>[piece.left,piece.width]).sort((first,second)=>first[0]-second[0]),[[0,43],[43,48]])
+  assert.deepEqual(wood.frames.F.members.filter(part=>part.role==='Stud').map(part=>part.left+.75).sort((first,second)=>first-second),[...initial.supports.F,90.25])
+  assert.ok(!wood.cuts.some(cut=>cut.face==='F'))
+})
+
+test('older plans pick up the new heights but keep changed values',()=>{
+  const old={height:95,underside:82.5,beam:null,drop:11.5,back:132,supports:{B:[16]}}
+  const {height,underside,...kept}=upgrade(old)
+  assert.equal(height??underside,undefined)
+  assert.deepEqual([kept.back,kept.supports.B,kept.supports.F],[132,[16],initial.supports.F])
+  assert.equal(upgrade({...old,height:96}).height,96)
+  const current={...initial,height:95}
+  assert.equal(upgrade(current),current)
 })

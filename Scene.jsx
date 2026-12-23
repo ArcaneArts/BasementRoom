@@ -9,6 +9,7 @@ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
 const lift=(point,height)=>[point[0],point[1],height]
 const wallPoly=(start,end,base,height)=>[lift(start,base),lift(end,base),lift(end,height),lift(start,height)]
 const tone=['#e4e9f0','#cdd6e1','#a7b3c4','#8898b0']
+const steel=['#59636f','#46505c','#363f4a','#2b333d']
 const timber=['#f6d3a3','#e7b477','#cb9359','#9c6239']
 
 export function useBounds() {
@@ -182,7 +183,7 @@ function Wall({face,view,data,config,selection,pick,framed,isolated,labels,full}
 
 export default function Scene({data,config,selection,pick,mode,setMode,showDims,setDims,go}) {
   const [ref,size]=useBounds()
-  const [labels,setLabels]=useState(true),[duct,setDuct]=useState(data.run.measured)
+  const [labels,setLabels]=useState(true),[duct,setDuct]=useState(true)
   const {run,model}=data,roof=mode==='Ceiling',framed=mode==='Framing',full=mode==='Enclosed'
   const flooring=mode==='Flooring'
   const focus=flooring?data.floor.face:data.faces.find(face=>face.id===selection.face)??{...data.ceiling,pieces:[]}
@@ -212,7 +213,7 @@ export default function Scene({data,config,selection,pick,mode,setMode,showDims,
   }
   return <div className="stage">
     <div className="stageHead"><label className="island dropdown"><Box/>{mode}<ChevronDown/><select aria-label="Model view" value={mode} onChange={event=>chooseMode(event.target.value)}>{['Cutaway','Enclosed','Framing','Ceiling','Flooring','Isolate'].map(name=><option key={name}>{name}</option>)}</select></label>
-      <div className="island switches"><button aria-pressed={showDims} title="Dimensions" onClick={()=>setDims(!showDims)}><Ruler/></button>{flooring?<button className="link" onClick={()=>go('Drawings','V',selection.part)}>2D plan</button>:<><button title="Panel labels" aria-pressed={labels} onClick={()=>setLabels(!labels)}><Layers/></button><button title="Duct outline" aria-pressed={duct} onClick={()=>setDuct(!duct)}><Columns3/></button></>}</div>
+      <div className="island switches"><button aria-pressed={showDims} title="Dimensions" onClick={()=>setDims(!showDims)}><Ruler/></button>{flooring?<button className="link" onClick={()=>go('Drawings','V',selection.part)}>2D plan</button>:<><button title="Panel labels" aria-pressed={labels} onClick={()=>setLabels(!labels)}><Layers/></button><button title="Beam and duct" aria-pressed={duct} onClick={()=>setDuct(!duct)}><Columns3/></button></>}</div>
     </div>
     <div className="viewPort" ref={ref} {...handlers}>
       <svg key={mode} className="scene" width="100%" height="100%" aria-label="Orbiting room cutaway" role="img">
@@ -223,7 +224,8 @@ export default function Scene({data,config,selection,pick,mode,setMode,showDims,
         {flooring?<Floor {...{data,view,pick,selection}} vinyl focused/>:!isolated&&<><Floor {...{data,view,pick,selection}} vinyl={!framed}/>{far.map(renderWall)}
           {!roof&&<g onClick={()=>pick('D')} className="clickable"><Door {...{data,config,view}} show={!framed}/></g>}
           {near.map(renderWall)}
-          {duct&&!roof&&run.footprint.map((poly,index)=><g key={index} pointerEvents="none">
+          {duct&&!roof&&<g className="above3d" pointerEvents="none">{run.above.filter(item=>item.poly.length).map(item=>({...item,ring:item.poly[0][0].slice(0,-1)})).sort((first,second)=>depth(center(first.ring))-depth(center(second.ring))).map(item=><Prism key={item.id} {...view} ring={item.ring} base={item.bottom} top={item.top} colors={item.id==='duct'?tone:steel} stroke="#4b5768"/>)}</g>}
+          {duct&&!roof&&run.measured&&run.footprint.map((poly,index)=><g key={index} pointerEvents="none">
             <path className="ghost" d={pathOf([poly],point=>project(lift(point,run.bottom)))}/>
             {poly[0].slice(1).map((point,pos)=><path key={pos} className="ghost" d={pathOf([[wallPoly(poly[0][pos],point,run.bottom,config.height)]],project)}/>)}</g>)}
           {run.boxed&&!roof&&data.faces.slice(6).map(face=><Boards key={face.id} {...{view,face,selection,pick,labels}}/>)}
@@ -242,6 +244,6 @@ export default function Scene({data,config,selection,pick,mode,setMode,showDims,
       </svg>
     </div>
     <div className="stageFoot"><div className="compass"><svg viewBox="-25 -25 50 50"><g transform={`rotate(${camera.yaw})`}><path d="M0 -17L7 11L0 6L-7 11Z" fill="var(--blue)"/><path d="M0 -17V6L-7 11Z" fill="var(--ink)"/></g></svg>Back</div>{toolbar}<button title="Isolate selection" className="island isolate" onClick={()=>chooseMode(isolated||flooring?'Cutaway':'Isolate')}><Focus/> {isolated||flooring?'All walls':'Isolate'}</button></div>
-    {!flooring&&((roof&&!ceiling)||(duct&&!run.measured))&&<div className="floatingNote">{roof&&!ceiling?'Ceiling not in buy list':'Duct position unverified'}</div>}
+    {!flooring&&((roof&&!ceiling)||(duct&&!run.measured))&&<div className="floatingNote">{roof&&!ceiling?'Ceiling not in buy list':'Beam and duct placed from photos'}</div>}
   </div>
 }
