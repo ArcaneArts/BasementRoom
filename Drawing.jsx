@@ -16,15 +16,17 @@ export function labelPoint(poly,width,height) {
   }
   return null
 }
-export function Measure({start,end,offset,label,active=false,size=13}) {
+// `datum` is the end shared with longer measurements. Its line continues past this one, so a narrow label moves clear of it.
+export function Measure({start,end,offset,label,active=false,size=13,datum}) {
   const length=dist(start,end)
   if(length<1) return null
   const angle=Math.atan2(end[1]-start[1],end[0]-start[0])*180/Math.PI
   const side=Math.sign(offset)
-  const flip=Math.abs(angle)>90.1
+  const flip=Math.abs(angle)>90.1,clear=label.length*size*.3+6
+  const middle=datum==='start'?Math.max(length/2,clear):datum==='end'?Math.min(length/2,length-clear):length/2
   return <g transform={`translate(${start}) rotate(${angle})`} className={'measure'+(active?' marked':'')}>
     <path d={`M0 ${side*4}V${offset+5*side} M${length} ${side*4}V${offset+5*side} M0 ${offset}H${length} M-4 ${offset+4}l8 -8 M${length-4} ${offset+4}l8 -8`}/>
-    <text transform={`translate(${length/2} ${offset+side*size*1.05}) rotate(${flip?180:0})`} fontSize={size}>{label}</text>
+    <text transform={`translate(${middle} ${offset+side*size*1.05}) rotate(${flip?180:0})`} fontSize={size}>{label}</text>
   </g>
 }
 

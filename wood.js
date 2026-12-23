@@ -11,7 +11,7 @@ export function framing(config,model) {
   for(const wall of model.walls) {
     const {width,id}=wall,existing=config.existing.includes(id)
     const isDoor=id==='D',start=model.jamb,end=start+config.door
-    const frame={existing,members:[],centers:[],cuts:[]}
+    const frame={existing,door:start,members:[],centers:[],cuts:[]}
     frames[id]=frame
     function member(role,left,top,wide,tall,horizontal=false,type=lumber,quantity=1) {
       if(Math.min(wide,tall)<=epsilon) return
@@ -82,6 +82,21 @@ export function framing(config,model) {
     batch.buy=batch.boards.length+batch.extra
   }
   return {frames,stock,cuts,warnings:[...new Set(warnings)],feet:cuts.reduce((sum,cut)=>sum+cut.length/12,0),buy:stock.reduce((sum,batch)=>sum+batch.buy,0)}
+}
+// Sticks with the same cuts in the same order, so they can be cut as a batch.
+export function sticks(batch,face,role) {
+  const groups=new Map()
+  for(const board of batch.boards) {
+    if(face&&!board.cuts.some(cut=>cut.face===face&&(!role||cut.role===role))) continue
+    const key=board.cuts.map(cut=>`${board.cuts.length>1?cut.face:''}${cut.role}${cut.length.toFixed(3)}`).join('+')
+    if(!groups.has(key)) groups.set(key,{key,cuts:board.cuts,boards:[]})
+    groups.get(key).boards.push(board)
+  }
+  return [...groups.values()]
+}
+export function plateNote(batches,face) {
+  const pieces=batches.flatMap(batch=>batch.cuts).filter(cut=>cut.face===face&&cut.role==='Top plate')
+  return new Set(pieces.map(cut=>inch(cut.length))).size>1?'Start the second top plate from the other end, so its joint does not sit over the first one.':''
 }
 export const woodLabel=batch=>`${batch.buy} × ${batch.type} · ${inch(batch.length)} stock`
 export const wallName=id=>names[codes.indexOf(id)]??id

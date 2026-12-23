@@ -72,6 +72,14 @@ nav button[aria-current]{color:var(--blue);background:var(--selection)}.actions 
 @container (max-height:275px){
   .draft .measure text,.draft .vertex{font-size:24px}.draft .panel text{font-size:20px}.draft .origin{font-size:17px}.draft .planInfo{font-size:16px}.panel tspan{display:none}
 }
+.board{height:auto;margin:2px 0 8px}.board text{pointer-events:none}.board .angle{text-anchor:middle;dominant-baseline:central;fill:#fff;font-size:13px;font-weight:600;paint-order:stroke;stroke:#4c3527;stroke-width:3px;stroke-linejoin:round}
+.board .kept{fill:#4a86f7}.board .other path{fill:var(--selection);stroke:var(--blue);stroke-width:.8}.board .other text{font-size:12px;fill:var(--blue)}.board .guide path{stroke:#fff;stroke-width:.8;stroke-dasharray:3 3;opacity:.65}
+.cutLine{stroke:#ffb02e;stroke-width:2.6;stroke-linecap:round;fill:none}.cutMark{fill:#ffb02e;stroke:var(--paper);stroke-width:1.2}
+.steps{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:14px;counter-reset:cut}.steps li{display:grid;gap:3px;line-height:1.45;padding-left:30px;position:relative;counter-increment:cut}.steps li:before{content:counter(cut);position:absolute;left:0;top:0;color:var(--blue);font-weight:650;font-size:16px}
+.frame .mark{color:var(--ink)}.frame .mark path{stroke:var(--sub);stroke-width:.8;fill:none}.frame .mark text{font:500 11px Plex,monospace;letter-spacing:-.03em;text-anchor:end}.draft.frame .measure text,.draft.frame .origin{font-size:12px}.draft.frame .origin{fill:var(--ink)}
+.insBody .frame{height:auto}
+.sticks{display:grid;gap:18px;margin:4px 0 16px}.sticks .row{min-height:28px}.sticks small{margin:0}.stick{display:block;width:100%;margin:2px 0 5px}.stick .spare{fill:var(--soft);stroke:var(--dot)}.stick text{font:600 14px Plex,monospace;letter-spacing:-.03em;text-anchor:middle;dominant-baseline:central;fill:#2c1a0a}.stickTitle{margin:18px 0 8px}.wallRow{grid-template-columns:1fr auto auto}
+.boardNav{display:flex;align-items:center;gap:10px;margin:12px 0 4px}
 .unavailable{margin:auto;max-width:360px;padding:60px 20px;text-align:center}
 .inspector{min-height:0;min-width:0;background:var(--paper)}
 .insScroll{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;height:100%;scroll-padding-block:108px 96px}
@@ -132,9 +140,11 @@ dialog::backdrop{background:#10121852}.modalBody{max-height:90dvh;overflow:auto;
   .edge.top{bottom:calc(-1 * var(--fade))}.edge.bottom{top:calc(-1 * var(--fade))}
   .edge span,.edge:after{position:absolute;inset:0;--mask:linear-gradient(var(--way),#000 calc(100% - 17px),transparent);-webkit-mask-image:var(--mask);mask-image:var(--mask)}
   .edge.top span,.edge.top:after{bottom:var(--end)}.edge.bottom span,.edge.bottom:after{top:var(--end)}
-  .edge span{-webkit-backdrop-filter:blur(var(--blur));backdrop-filter:blur(var(--blur))}
-  .edge span:first-child{--blur:1px;--end:0px}.edge span:nth-child(2){--blur:3.5px;--end:10px}.edge span:nth-child(3){--blur:10px;--end:20px}
-  .edge:after{--end:14px;background:color-mix(in srgb,var(--paper) 90%,transparent)}
+  /* Lockdown Mode only has the prefixed property, which ignores variables. Keep these values literal. */
+  .edge span:first-child{--end:0px;-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px)}
+  .edge span:nth-child(2){--end:10px;-webkit-backdrop-filter:blur(3.5px);backdrop-filter:blur(3.5px)}
+  .edge span:nth-child(3){--end:20px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  .edge:after{--end:14px;background:color-mix(in srgb,var(--paper) 72%,transparent)}
 }
 @media(hover:hover){
   button:not(:disabled):hover,.file:hover,.dropdown:hover{background-color:var(--soft);color:var(--ink)}

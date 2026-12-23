@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {area,bounds,clip,exclude,initial,readInches,rect,room} from '../room.js'
 import {formats,group} from '../layout.js'
 import {plan} from '../surfaces.js'
-import {oak} from '../floor.js'
+import {boardCuts,oak} from '../floor.js'
+import {sticks} from '../wood.js'
 
 const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-5,`${actual} differs from ${expected}`)
 const make=changes=>plan({...initial,...changes})
@@ -181,4 +183,43 @@ test('framing excludes existing walls and reconciles lengths, plates, kerf and s
     }
   }
   assert.equal(make({existing:['B','R','D','F','L']}).wood.buy,0)
+})
+
+const turn=ring=>Math.sign(ring.reduce((sum,[x,y],index)=>{const [right,down]=ring[(index+1)%ring.length];return sum+x*down-right*y},0))
+
+test('plank diagrams cut a full board into the installed piece',()=>{
+  for(const change of [{},{rightAngle:88},{rightAngle:92}]) {
+    const {pieces}=make(change).floor.face
+    for(const piece of pieces) {
+      const {ring}=piece.board,box=bounds(ring)
+      assert.ok(box.left>-1e-6&&box.top>-1e-6&&box.left+box.width<oak.length+1e-6&&box.top+box.height<oak.width+1e-6,piece.id)
+      const middle=[0,1].map(axis=>ring.reduce((sum,point)=>sum+point[axis],0)/ring.length)
+      // Saw the whole board along each marked line and keep the side holding the piece.
+      const kept=boardCuts(piece).reduce((left,{marks:[{point:[x,y]},{point:[right,down]}]})=>{
+        const side=([across,up])=>(right-x)*(up-y)-(down-y)*(across-x),sign=Math.sign(side(middle))
+        return left.flatMap((start,index)=>{
+          const stop=left[(index+1)%left.length],[first,second]=[side(start)*sign,side(stop)*sign]
+          return [...first>=0?[start]:[],...first*second<0?[start.map((value,axis)=>value+(stop[axis]-value)*first/(first-second))]:[]]
+        })
+      },[[0,0],[oak.length,0],[oak.length,oak.width],[0,oak.width]])
+      assert.ok(Math.abs(area([[kept]])-piece.area)<.15,`${piece.id}: ${area([[kept]])} differs from ${piece.area}`)
+      // The board is drawn door side down, so its y axis runs opposite to the plan's.
+      assert.equal(turn(ring.map(([x,y])=>[x,-y])),turn(piece.poly[0]),piece.id)
+    }
+  }
+  const cut=boardCuts(make({}).floor.face.pieces.find(piece=>piece.id==='V11'))[0]
+  assert.deepEqual(cut.marks.map(({side,from,distance})=>[side,from,+distance.toFixed(2)]),[['top','right',26],['bottom','right',16.49]])
+  close(cut.angle,36.86989765)
+})
+
+test('framing diagrams include every cut once',()=>{
+  const {wood}=make({})
+  for(const batch of wood.stock) {
+    const shown=sticks(batch).reduce((sum,group)=>sum+group.boards.length*group.cuts.length,0)
+    assert.equal(shown,batch.cuts.length)
+  }
+})
+
+test('blur sizes are literal, because iOS Lockdown Mode ignores variables in them',async()=>{
+  assert.doesNotMatch(await readFile(new URL('../style.css',import.meta.url),'utf8'),/backdrop-filter:[^;}\n]*var\(/)
 })
