@@ -2,6 +2,7 @@ import React,{useState,useEffect} from 'react'
 import {ChevronDown,TriangleAlert,ArrowRight,X,Plus} from 'lucide-react'
 import {initial,readInches,inch,num,square,feet,codes} from './room.js'
 import {Overhead,Plan,Outline} from './Drawing.jsx'
+import {scanBox} from './surfaces.js'
 import {wallName} from './wood.js'
 import {Edge,tick,useEdges} from './Chrome.jsx'
 
@@ -61,10 +62,10 @@ export function Access({config,edit,saveFields,data}) {
 export function DuctFields({run,config,saveFields,focus}) {
   const depth=(key,label)=><Field key={key} label={label} value={config[key]} focus={focus} onSave={value=>saveFields({[key]:value})} original={config[key]!==initial[key]?inch(initial[key]):undefined}/>
   return <><Overhead {...{run,config}}/>
-    <p>Heights are taped from the floor. Distances from the front wall are estimated from photos, so the box is not in your counts yet.</p>
+    <p>Heights are taped from the floor. Distances from the front wall come from your scan, give or take an inch.</p>
     {depth('beam','Beam underside')}{depth('underside','Duct, far from door')}{depth('undersideDoor','Duct, near door')}{depth('pipe','Lowest pipe')}{depth('leaf','Top of door')}
-    <h3>Still to tape</h3><p>From the front wall studs straight into the room: both edges of the beam, both edges of the duct, and the far side of the pipes.</p>
     <h3>Finished box</h3><p>Measure the outside of the box from the back left corner. At 0°, length runs right and width runs toward the front. Angles turn clockwise.</p>
+    <button className="soft" onClick={()=>saveFields(scanBox(config))}>Size the box from the scan</button>
     {[['buildUp',`Finish below ${run.above[0].bottom<=run.above[1].bottom?'beam':'duct'}`],['runX','Start from left'],['runY','Start from back'],['angle','Run angle'],['runLength','Run length'],['runWidth','Box width']].map(([key,label])=><Field key={key} label={label} unit={key==='angle'?'°':'in'} optional={initial[key]===null} value={config[key]} focus={focus} onSave={value=>saveFields({[key]:value})}/>)}</>
 }
 
@@ -107,7 +108,7 @@ export function Measurements({config,edit,saveFields,data,go,selection,select}) 
       <h2 id="verify">Remeasure</h2>
       {[
         ['entry','Door wall','Both returns, full diagonal, rough opening and clearance above trim.'],
-        ['duct','Beam & duct','Distances from the front wall, and finish thickness.'],
+        ['duct','Beam & duct','Finish thickness below the beam. The rest is taped or scanned.'],
         ['centers','Framing','Existing walls, stud centers, joists and backing at seams.'],
         ['equipment','Equipment & vents','Panel and vent edges, plus service clearances.']
       ].map(([target,label,help])=><button key={target} className="checkRow" onClick={()=>jump(target)}><span>{label}<small>{help}</small></span><ArrowRight/></button>)}

@@ -3,6 +3,7 @@ import {available,dims,formats,group} from './layout.js'
 import {framing} from './wood.js'
 import {budget,validateMaterials} from './materials.js'
 import {flooring} from './floor.js'
+import survey from './survey/survey.json' with {type:'json'}
 
 const optional = ['buildUp','runX','runY','runWidth','runLength']
 const choices={anchor:['front','right'],mode:['walls','drywall','tile'],plane:['reference','boxed','dropped'],orientation:['Auto','Horizontal','Vertical'],module:['24x24','24x48'],theme:['System','Light','Dark'],lumber:['2×4','2×6'],headerType:['2×4','2×6','2×8','2×10','2×12'],topPlates:[1,2],headerPlies:[1,2,3],stick:[96,108,120,144,168,192]}
@@ -28,21 +29,27 @@ function validate(config) {
   if(!config.supports||typeof config.supports!=='object'||config.access.length>50||config.existing.some(id=>!codes.includes(id))) throw Error('Check the framing or access details.')
 }
 
-// How far each run sits from the front wall's studs. Read from photos, not a tape, so nothing is cut or counted from these.
-const positions=[
-  {id:'beam',name:'Beam',near:21,far:28,rise:null},
-  {id:'duct',name:'Duct',near:31,far:51,rise:8},
-  {id:'pipe',name:'Pipes',near:54,far:58.5,rise:1.5}
-]
+// Distances from the front wall's studs come from the scan. A list follows an edge that bends: [from front left, distance].
+const edge=side=>Array.isArray(side)?side:[[0,side]]
 function overhead(model,config) {
   const {start,end,width}=model.walls[3],reach=600
-  const inward=([horiz,vert],distance)=>[horiz-(end[1]-start[1])/width*distance,vert+(end[0]-start[0])/width*distance]
-  const [from,to]=[along(start,end,-reach),along(start,end,width+reach)]
+  const inward=([fromLeft,distance])=>{
+    const [horiz,vert]=along(start,end,width-fromLeft)
+    return [horiz-(end[1]-start[1])/width*distance,vert+(end[0]-start[0])/width*distance]
+  }
+  const path=side=>{const points=edge(side);return [[-reach,points[0][1]],...points,[width+reach,points.at(-1)[1]]].map(inward)}
   const under={beam:config.beam,duct:Math.min(config.underside,config.undersideDoor),pipe:config.pipe}
-  return positions.map(({rise,...item})=>{
-    const strip=[inward(from,item.near),inward(to,item.near),inward(to,item.far),inward(from,item.far)]
-    return {...item,bottom:under[item.id],top:rise?Math.min(config.height,under[item.id]+rise):config.height,poly:clip([model.points],[strip])}
+  return survey.overhead.map(({rise,...item})=>{
+    const strip=[...path(item.near),...path(item.far).reverse()]
+    return {...item,far:edge(item.far)[0][1],bottom:under[item.id],top:rise?Math.min(config.height,under[item.id]+rise):config.height,poly:clip([model.points],[strip])}
   })
+}
+
+// A box around the beam, duct and pipes with an inch to spare on each side.
+export function scanBox(config) {
+  const sides=key=>survey.overhead.flatMap(item=>edge(item[key]).map(point=>point[1]))
+  const near=Math.min(...sides('near'))-1,far=Math.max(...sides('far'))+1
+  return {runX:0,runY:config.left-far,runLength:config.back,runWidth:far-near,angle:0}
 }
 
 function duct(model,config) {
@@ -58,7 +65,7 @@ function duct(model,config) {
   if(bottom<=0||bottom>=config.height) throw Error('The beam and duct finish must be above the floor and below the ceiling.')
   if(dropped&&config.level>=config.height) throw Error('Choose a finish level below the main ceiling.')
   const alerts=[]
-  if(!measured) alerts.push('Beam, duct and pipe heights are measured. Their distances from the front wall are estimated from photos.')
+  if(!measured) alerts.push('Beam, duct and pipe heights are measured. Their distances from the front wall come from the scan, give or take an inch.')
   if(config.buildUp===null) alerts.push(`Add finish thickness below the ${lowest.name.toLowerCase()}.`)
   if(!ready && config.plane==='boxed' && config.mode!=='walls') alerts.push('Missing box measurements. Counts exclude the box.')
   if(config.mode!=='walls'&&!boxed&&!dropped) alerts.push('A ceiling on the joists runs into the beam, duct and pipes.')
