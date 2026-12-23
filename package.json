@@ -5,6 +5,7 @@
   "scripts": {
     "build": "node build.js",
     "start": "node serve.js",
+    "ios": "npm run build && xcodegen generate --spec ios/project.yml",
     "test": "node --test checks/*.test.js",
     "qa": "npm run build && node checks/browser.js"
   },

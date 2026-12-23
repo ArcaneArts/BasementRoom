@@ -2,7 +2,13 @@
 
 [Open the planner](https://arcanearts.github.io/BasementRoom/) · [Save the original field packet (PDF)](https://arcanearts.github.io/BasementRoom/BasementRoom.pdf)
 
-## On your phone
+## iOS app
+
+The iPhone app in `ios/` bundles the same planner, so it opens without a connection. It adds a PDF export through the share sheet, haptics and storage outside the browser. Edits in Safari and in the app are separate. To move a plan over, use **Export → Share plan link → Copy** in Safari, then **Export → Paste plan link** in the app.
+
+`npm run ios` builds the planner and generates `ios/Boardplan.xcodeproj`. It needs [XcodeGen](https://github.com/yonaskolb/XcodeGen). Run it again after changing the planner. `node ios/icon.js` redraws the icon.
+
+## In a browser on your phone
 
 1. Open the planner over HTTPS. On iPhone, use Safari's **Share → Add to Home Screen**. Open the installed app once while online. In **Export**, look for "Ready offline."
 2. To bring over edits, use **Export → Share plan link** or **Save plan file** on the first device. Open the link and confirm **Import**, or use **Export → Open plan file** in the installed app. Browsers and installed apps may have separate storage. Changes do not sync automatically.

@@ -6,3 +6,6 @@ artifacts/
 *.MOV
 *.mov
 *.mp4
+
+ios/*.xcodeproj
+ios/Info.plist
