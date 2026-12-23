@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useRef,useLayoutEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Box,PanelsTopLeft,Ruler,ShoppingCart,Share,ArrowRight,ChevronDown,ChevronUp,ChevronRight,Sun,Moon,Monitor,Maximize2,X,Download,Printer,Copy,RotateCcw,FileUp,SquareStack,Link} from 'lucide-react'
+import {Box,PanelsTopLeft,Ruler,ShoppingCart,Share,ArrowRight,ChevronDown,ChevronUp,ChevronRight,Sun,Moon,Monitor,Maximize2,X,Download,Printer,Copy,RotateCcw,FileUp,SquareStack,Link,ClipboardPaste} from 'lucide-react'
 import {initial,inch,num,square,feet} from './room.js'
 import {plan} from './surfaces.js'
 import {format,precision} from './layout.js'
@@ -13,6 +13,7 @@ import {Measurements,Areas,Warn} from './Controls.jsx'
 import Shopping,{takeoff} from './Shopping.jsx'
 import {Report} from './Report.jsx'
 import {Edge,tick,useEdges,useNotices,useSwipeClose} from './Chrome.jsx'
+import {native,site} from './native.js'
 import logo from './mark.svg'
 
 const storage='boardplan.room.v1'
@@ -29,12 +30,13 @@ function readPlan(text) {
 }
 function restore() {
   try {
-    const saved=localStorage.getItem(storage)
+    const saved=native?window.savedPlan:localStorage.getItem(storage)
     if(saved) return readPlan(saved)
   } catch {return {...current(initial),error:'Could not open your plan. Showing original measurements.'}}
   return current(initial)
 }
 function saveFile(text,name,type) {
+  if(native)return native('file',text,name)
   const url=URL.createObjectURL(new Blob([text],{type}))
   const anchor=document.createElement('a');anchor.href=url;anchor.download=name;anchor.click()
   setTimeout(()=>URL.revokeObjectURL(url),15000)
@@ -149,7 +151,7 @@ function App() {
         setOfflineReady(!!(await caches.match(new URL('./',location.href))))
       } catch {setOfflineReady(false)}
     }
-    if(location.protocol!=='file:') register()
+    if(!native&&location.protocol!=='file:') register()
   },[])
   useEffect(()=>{
     const viewport=window.visualViewport
@@ -166,6 +168,7 @@ function App() {
   },[])
   useLayoutEffect(()=>{
     document.documentElement.dataset.theme=config.theme
+    native?.('theme',config.theme)
     const system=matchMedia('(prefers-color-scheme:dark)')
     const sync=()=>{document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).backgroundColor}
     sync()
@@ -184,9 +187,25 @@ function App() {
       setIncoming(readPlan(text));show('Import plan')
     } catch(error) {show(null);notify('Invalid plan. '+error.message)}
   }
+  function importLink(text) {
+    let link=text.trim()
+    try {if(link.includes('#plan='))link=decodeURIComponent(link.split('#plan=')[1])}
+    catch {return notify('Could not read this plan link.')}
+    importPlan(link)
+  }
+  async function print() {
+    show(null)
+    if(!native)return void setTimeout(()=>window.print(),130)
+    try {await native('pdf')}catch(error){notify('Could not make the PDF. '+error.message)}
+  }
+  async function shareLink() {
+    if(native)return native('share',planLink)
+    if(navigator.share){try{await navigator.share({title:'Basement room',url:planLink});return}catch(error){if(error.name==='AbortError')return}}
+    copy(planLink)
+  }
   useEffect(()=>{
     function readHash(){if(location.hash.startsWith('#plan=')){
-      try {importPlan(decodeURIComponent(location.hash.slice(6)))} catch {notify('Could not read this plan link.')}
+      importLink(location.hash)
       history.replaceState(null,'',location.pathname+location.search)
     }}
     readHash();window.addEventListener('hashchange',readHash);return()=>window.removeEventListener('hashchange',readHash)
@@ -194,7 +213,7 @@ function App() {
   function saveFields(updates,replace=false) {
     const next=current(replace?updates:{...config,...updates})
     notify(null,'validation')
-    try {localStorage.setItem(storage,JSON.stringify(next.config))}catch{notify('Could not save locally. Export your plan.')}
+    try {native?native('save',JSON.stringify(next.config)):localStorage.setItem(storage,JSON.stringify(next.config))}catch{notify('Could not save locally. Export your plan.')}
     setSaved(next)
     if(!Object.keys(updates).every(key=>['theme','spare','woodExtra','pack','checks','prices'].includes(key))) {
       setSelection({face:['P','V','C',...next.data.faces.map(item=>item.id)].includes(selection.face)?selection.face:'B',part:null});toggleStock(false)
@@ -230,13 +249,13 @@ function App() {
   const sheet=data.sheets.find(item=>item.id===(piece??face.pieces?.[0])?.sheet)
   function viewSheet(id){const part=data.sheets.find(item=>item.id===id).pieces[0];select(part.face,part.id,true)}
   async function copy(text) {
-    try {await navigator.clipboard.writeText(text);tick(true);notify('Copied');show(null)}
+    try {await (native?native('copy',text):navigator.clipboard.writeText(text));tick(true);notify('Copied');show(null)}
     catch {setCopyText(text);show('Copy text')}
   }
   const [copyText,setCopyText]=useState('')
   const shared={config,data,selection,go,select,edit,saveFields,copy,stock:stock&&!!sheet,toggleStock,face,piece,sheet,viewSheet,tab,mode,setMode,expanded,setExpanded,showDims,setDims}
   const Theme=themes[config.theme]
-  const planLink=location.href.split('#')[0]+'#plan='+encodeURIComponent(JSON.stringify(config))
+  const planLink=(native?site:location.href.split('#')[0])+'#plan='+encodeURIComponent(JSON.stringify(config))
   return <><div className="app">
     <header><Edge/><div className="brand"><img src={logo} alt=""/><b>Boardplan</b></div>
       <nav><Edge bottom/>{tabs.map(([name,Icon])=><button key={name} aria-label={name} title={name} aria-current={tab===name?'page':undefined} onClick={()=>{tick();go(name)}}><Icon/><span>{name}</span></button>)}</nav>
@@ -250,13 +269,14 @@ function App() {
     <dialog ref={modal} {...swipe} aria-labelledby="dialogTitle" onCancel={()=>show(null)} onClick={event=>{if(event.target===modal.current)show(null)}}><div className="modalBody" data-sheet-scroll ref={edges}><div className="dialogHead row"><Edge/><h2 tabIndex={-1} id="dialogTitle">{dialog}</h2><button title="Close" onClick={()=>show(null)}><X/></button></div>
       <div className="modalContent cascade" key={dialog}>
       {dialog==='Export & share'?<>
-        <button onClick={()=>{show(null);setTimeout(()=>window.print(),130)}}><Printer/>Print or save PDF</button>
+        <button onClick={print}><Printer/>Print or save PDF</button>
         <button onClick={()=>copy(takeoff(data,config))}><Copy/>Copy shopping list</button>
-        <button onClick={async()=>{if(navigator.share){try{await navigator.share({title:'Basement room',url:planLink});return}catch(error){if(error.name==='AbortError')return}}copy(planLink)}}><Link/>Share plan link</button>
+        <button onClick={shareLink}><Link/>Share plan link</button>
         <button onClick={()=>saveFile(JSON.stringify(config,null,2),'basement-plan.json','application/json')}><Download/>Save plan file</button>
+        {native&&<button onClick={()=>show('Paste plan link')}><ClipboardPaste/>Paste plan link</button>}
         <label className="file"><FileUp/>Open plan file<input type="file" accept="application/json,.json" onChange={async event=>{const file=event.target.files[0];if(file)importPlan(await file.text());event.target.value=''}}/></label>
         <button className="danger" onClick={()=>show('Reset room?')}><RotateCcw/>Reset room</button>
-        <small>{offlineReady?'Ready offline.':'Offline access unconfirmed. Save a PDF.'} Edits stay on this device. Plan links include measurements and prices.</small></>:dialog==='Copy text'?<textarea aria-label="Copy text" readOnly onFocus={event=>event.target.select()} value={copyText}/>:<><p>{dialog==='Import plan'?`Replace this device's plan with the ${square(incoming.data.model.floor)} plan for ${incoming.data.buy} sheets?`:'Restore the original measurements and settings? This clears your prices on this device.'}</p><button className="primary" onClick={()=>{if(edit(dialog==='Import plan'?incoming.config:initial,true)){tick(true);go('Model','B')}}}>{dialog==='Import plan'?'Import':'Reset'}</button></>}
+        <small>{native||offlineReady?'Ready offline.':'Offline access unconfirmed. Save a PDF.'} Edits stay on this device. Plan links include measurements and prices.</small></>:dialog==='Paste plan link'?<textarea className="linkField" aria-label="Plan link" placeholder="Touch and hold to paste" onChange={event=>{if(event.target.value.includes('#plan='))importLink(event.target.value)}}/>:dialog==='Copy text'?<textarea aria-label="Copy text" readOnly onFocus={event=>event.target.select()} value={copyText}/>:<><p>{dialog==='Import plan'?`Replace this device's plan with the ${square(incoming.data.model.floor)} plan for ${incoming.data.buy} sheets?`:'Restore the original measurements and settings? This clears your prices on this device.'}</p><button className="primary" onClick={()=>{if(edit(dialog==='Import plan'?incoming.config:initial,true)){tick(true);go('Model','B')}}}>{dialog==='Import plan'?'Import':'Reset'}</button></>}
       </div></div></dialog>
     {notices}
   </div><Report data={data} config={config}/></>

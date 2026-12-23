@@ -121,7 +121,7 @@ summary:after{content:'';width:7px;height:7px;flex-shrink:0;border:solid current
 dialog{padding:0;border:none;border-radius:22px;max-width:min(430px,94vw);width:100%;max-height:94dvh;overflow:hidden;background:var(--paper);color:var(--ink);box-shadow:0 14px 80px #0002}
 dialog::backdrop{background:#10121852}.modalBody{max-height:90dvh;overflow:auto;overscroll-behavior:contain;scroll-padding-top:80px}
 .dialogHead{padding:16px 16px 8px 26px}.dialogHead h2{outline:none}.modalContent{padding:0 14px 20px}.modalContent>button,.file{width:100%;justify-content:flex-start;min-height:50px;position:relative;gap:14px}
-.modalContent>small,.modalContent>p{margin:10px 12px}.modalContent .primary{justify-content:center}.modalContent textarea{min-height:50dvh}
+.modalContent>small,.modalContent>p{margin:10px 12px}.modalContent .primary{justify-content:center}.modalContent textarea{min-height:50dvh}.modalContent .linkField{min-height:96px;resize:none;font-size:16px}
 .notices{position:fixed;z-index:40;bottom:calc(var(--nav) + 16px);left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:8px;width:max-content;max-width:92vw;pointer-events:none}
 .toast{display:flex;align-items:center;padding:4px 4px 4px 16px;gap:10px;border-radius:16px;background:color-mix(in srgb,var(--ink) 86%,transparent);-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px);color:var(--paper);pointer-events:auto;box-shadow:0 6px 24px #0002}
 .edge{position:absolute;inset:0;z-index:-1;pointer-events:none;--way:to bottom;--fade:32px}
@@ -227,6 +227,8 @@ button:not(:disabled):active,nav button[aria-current]:not(:disabled):active{back
 }
 :root[data-keyboard] .measured .sticky{position:static}:root[data-keyboard] .scroll{padding-bottom:var(--keyboard);scroll-padding-bottom:calc(var(--keyboard) + 10px)}
 :root[data-keyboard] .measured .formPage :is(input,select){scroll-margin-top:12px}:root[data-keyboard] dialog{bottom:var(--keyboard)}
+:root[data-native] body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+:root[data-native] :is(input,textarea,.mono){user-select:text;-webkit-user-select:text}
 @keyframes rise{from{opacity:0;transform:translateY(11px)}}
 @keyframes arrive{from{opacity:0;transform:translateY(30px)}}
 @keyframes fade{from{opacity:0}}

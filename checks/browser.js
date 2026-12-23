@@ -423,7 +423,7 @@ async function exercise(browser,width,height) {
 }
 
 try {
-  for(const engine of process.argv.includes('--chromium')?[chromium]:[chromium,webkit]) {
+  for(const engine of process.argv.includes('--chromium')?[chromium]:process.argv.includes('--webkit')?[webkit]:[chromium,webkit]) {
     const browser=await engine.launch()
     try {
       console.log(engine.name(),browser.version(),url)

@@ -1,5 +1,6 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react'
 import {X} from 'lucide-react'
+import {native} from './native.js'
 
 export function Edge({bottom=false}) {
   return <span aria-hidden="true" className={`edge ${bottom?'bottom':'top'}`}><span/><span/><span/></span>
@@ -41,6 +42,7 @@ export function useEdges(ref) {
 }
 
 export function tick(confirmed=false) {
+  if(native)return void native(confirmed?'confirm':'tick')
   if(matchMedia('(pointer:coarse)').matches)navigator.vibrate?.(confirmed?[8,45,12]:8)
 }
 
