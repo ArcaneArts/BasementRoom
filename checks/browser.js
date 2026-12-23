@@ -101,6 +101,31 @@ async function touchGestures(page) {
   await connection.detach()
 }
 
+// iOS reports the pointer leaving when capture moves from a panel to the viewport mid-drag. Desktop engines don't, so replay it.
+async function captureHandoff(page) {
+  const compass=page.locator('.compass g')
+  const yaw=async()=>parseFloat((await compass.getAttribute('transform')).slice(7))
+  const before=await yaw()
+  await page.evaluate(()=>{
+    const port=document.querySelector('.viewPort'),panel=port.querySelector('.modelPart path')
+    const send=(target,type,clientX)=>target.dispatchEvent(new PointerEvent(type,{pointerId:77,pointerType:'touch',isPrimary:true,bubbles:true,clientX,clientY:300}))
+    let captured=false
+    port.setPointerCapture=()=>{captured=true}
+    port.hasPointerCapture=()=>captured
+    send(panel,'pointerdown',100)
+    send(panel,'pointermove',110)
+    send(panel,'pointerout',110)
+    for(let clientX=120;clientX<=200;clientX+=10)send(port,'pointermove',clientX)
+    captured=false
+    send(port,'pointerup',200)
+    delete port.setPointerCapture;delete port.hasPointerCapture
+  })
+  await page.waitForTimeout(50)
+  const turned=Math.abs(await yaw()-before)
+  assert.ok(turned>30,`touch drag turned the room only ${turned}°`)
+  await button(page,'Reset view').tap()
+}
+
 async function floorAndPrices(browser) {
   const engine=browser.browserType().name()
   const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'})
@@ -308,6 +333,7 @@ async function exercise(browser,width,height) {
     await text(page.locator('.stats'),'86.4 ft²')
     await shot(page,name)
     if(width===390&&engine==='chromium') await touchGestures(page)
+    if(width===390) await captureHandoff(page)
     if(!phone&&engine==='chromium') {
       await page.pdf({path:`${directory}/BasementRoom.pdf`,format:'Letter',printBackground:true})
     }

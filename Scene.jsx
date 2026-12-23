@@ -27,6 +27,7 @@ export function useCamera(orbit=true,reset=home) {
   const zoom=factor=>set(previous=>({...previous,zoom:clamp(previous.zoom*factor,.5,5)}))
   const handlers={
     onPointerDown(event) {
+      if(event.isPrimary)pointers.current.clear()
       if(!pointers.current.size) moved.current=false
       else moved.current=true
       if(pointers.current.size>=2)return
@@ -55,7 +56,10 @@ export function useCamera(orbit=true,reset=home) {
     },
     onPointerUp:event=>pointers.current.delete(event.pointerId),
     onPointerCancel:event=>pointers.current.delete(event.pointerId),
-    onPointerLeave:event=>pointers.current.delete(event.pointerId),
+    onPointerLeave(event) {
+      // iOS also fires this while a touch moves from a panel to this element's capture. The finger is still down.
+      if(!event.currentTarget.hasPointerCapture(event.pointerId))pointers.current.delete(event.pointerId)
+    },
     onClickCapture(event){if(moved.current && event.detail) event.stopPropagation()},
     onWheel:event=>zoom(Math.exp(-event.deltaY*.002))
   }
