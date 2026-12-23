@@ -4,6 +4,7 @@ import {codes,feet,inch,square,readInches} from './room.js'
 import {available,formats,format,dims,group,describe} from './layout.js'
 import {estimate} from './surfaces.js'
 import {wallName,woodLabel} from './wood.js'
+import {Sticks} from './Cuts.jsx'
 import {Areas,Field,Select,Segments,Toggle,Warn,DuctFields} from './Controls.jsx'
 import {Edge,useEdges} from './Chrome.jsx'
 import {costSummary,costTitle,money,priceLine} from './materials.js'
@@ -100,7 +101,8 @@ function Wood({data,config,edit,saveFields,go}) {
     <Field label="Lumber spare" unit="%" value={config.woodExtra} onSave={woodExtra=>saveFields({woodExtra})}/>
     <h3>{wood.feet.toFixed(1)} linear ft · {wood.buy} boards</h3>
     {wood.warnings.map(message=><Warn key={message}>{message}</Warn>)}
-    {wood.stock.map(batch=><details key={woodLabel(batch)}><summary>{woodLabel(batch)}</summary><small>{batch.boards.length} cut sticks + {batch.extra} spares</small>{batch.boards.map((board,index)=><div key={index} className="row"><b>#{index+1}</b><span>{board.cuts.map(part=>`${part.face} ${part.role} ${inch(part.length)}`).join(' + ')}<small>{inch(Math.max(0,board.left))} left</small></span></div>)}</details>)}
+    {wood.stock.map(batch=><details key={woodLabel(batch)}><summary>{woodLabel(batch)}</summary><small>{batch.boards.length} cut sticks + {batch.extra} spares</small><Sticks {...{batch,config}}/></details>)}
+    <h3>Wall drawings</h3>{codes.map(id=><button key={id} className="pieceRow wallRow" onClick={()=>go('Drawings',id,null,false,'Framing')}><b>{wallName(id)}</b><small>{wood.frames[id].existing?'Existing':`${wood.frames[id].cuts.length} pieces`}</small><ChevronRight/></button>)}
     <button className="link" onClick={()=>go('Model','B',null,false,'Framing')}>See framing in 3D <ArrowRight/></button>
     <details><summary>Framing assumptions</summary><p>Full-height walls, 1½″ plates and a stud at each end. Bottom plates stop at the door. The frame approximates the rough opening for king and jack studs, a header and short studs.</p><p>No corner laps, backing, joists, ceiling or soffit framing, hardware or fasteners. Verify the opening, supports and structural sizes on site.</p></details></>
 }
