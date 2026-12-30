@@ -24,8 +24,16 @@
   "joists": {"source":"scan and photos","run":"back to front","centers":[10.5,34.8,59,83.2,107.7],"plusMinus":1},
   "outOfSquare": {"source":"scan","note":"The front wall runs about 0.7 degrees off the back wall, so the room is about 1 inch deeper at the door end. The visible left wall varies by 2 inches or more around the blanket and stored items."},
   "wallTransitions": {
-    "source":"December 22 mesh and December 29 walkthrough. The scan stops at the first visible surface. Concrete position and blanket thickness are unknown.",
-    "right": {"firstExposedStudY":93,"drywallBackingStartsY":99,"plusMinus":1,"note":"The apparent 2.5 inch step is between the blanket and the back of the drywall beyond the studs. It does not establish a bend in the foundation. Use the stud faces for layout."},
+    "source":"December 22 mesh and December 29 walkthrough. The scan stops at the first visible surface and cannot measure through the blanket.",
+    "right": {
+      "firstExposedStudY":93,"drywallBackingStartsY":99,"plusMinus":1,
+      "note":"The apparent 2.5 inch step is between the blanket and the back of the drywall beyond the studs. It does not establish a bend in the foundation. Use the stud faces for layout.",
+      "tapeAtBlanketEdge": {
+        "source":"Owner's tape reading, December 30, IMG_8384 and IMG_8385",
+        "concreteToStudFace":4.5,
+        "note":"Approximate depth to the room-facing edge of the first exposed stud, assuming the hidden tape hook touches concrete. Excludes drywall. This single reading does not establish the minimum depth along the wall."
+      }
+    },
     "backLeft": {"blanketToPanelEdge":[6,8],"plusMinus":1.5,"note":"Approximate gap along the left wall to the nearest side of the breaker panel, from mesh sections at x 3 and 4.2. Verify on site before placing the finished back wall. This gap does not measure working space in front of the panel."}
   },
   "unsettled": ["Depth along the left wall: tape says 158. The mesh says about 156.5 to the front stud faces and 159 to the drywall behind them. Tape it again before cutting drywall for the left wall.", "Where the cream pipe turns toward the back wall near the left wall. A box sized from the scan does not cover that turn."],
